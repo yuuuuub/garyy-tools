@@ -14,7 +14,8 @@ const collection=[
   ['tarot','塔罗手札','抽一张今日牌，或用三张牌梳理一个问题。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 正逆位 tarot'],
   ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','按时间查看日月与行星的星座、度数和相位。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 astrology'],
-  ['zhouyi','周易卦典','按卦象或经文查找六十四卦，点爻看变化。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易']
+  ['zhouyi','周易卦典','按卦象或经文查找六十四卦，点爻看变化。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易'],
+  ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
