@@ -15,7 +15,8 @@ const collection=[
   ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','按时间查看日月与行星的星座、度数和相位。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 astrology'],
   ['zhouyi','周易卦典','按卦象或经文查找六十四卦，点爻看变化。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易'],
-  ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘']
+  ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘'],
+  ['moon','月相历','逐日看月亮盈亏，查朔、望与上下弦的时刻。','Moon Calendar','Explore lunar phases and exact quarter times.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 天文 moon phase']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');

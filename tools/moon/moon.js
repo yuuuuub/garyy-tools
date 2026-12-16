@@ -1,0 +1,128 @@
+'use strict';
+const get = id => document.getElementById(id);
+const dateInput = get('date');
+const grid = get('grid');
+const events = get('events');
+const day = 86400000;
+const offset = 8*3600000;
+const local = ms => new Date(ms+offset).toISOString();
+const midnight = date => Date.parse(date+'T00:00:00+08:00');
+const phases = ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
+const quarters = ['朔','上弦','望','下弦'];
+let visibleMonth, selectedDate;
+
+// Project a lit sphere onto a disk. The terminator is an ellipse.
+function paint(canvas, fraction, waxing){
+  const r = canvas.width/2;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(r,0,0,r,r,r);
+  ctx.clearRect(-1,-1,2,2);
+  ctx.save();
+  if(!waxing) ctx.scale(-1,1);
+  ctx.beginPath();
+  ctx.arc(0,0,.96,0,2*Math.PI);
+  ctx.fillStyle='#142a42';
+  ctx.fill();
+  ctx.strokeStyle='#8192a2';
+  ctx.lineWidth=.024;
+  ctx.stroke();
+  const k=1-2*fraction;
+  ctx.beginPath();
+  ctx.arc(0,0,.96,-Math.PI/2,Math.PI/2);
+  ctx.ellipse(0,0,.96*Math.abs(k),.96,0,Math.PI/2,-Math.PI/2,k>0);
+  const glow=ctx.createRadialGradient(.25,-.2,0,0,0,1);
+  glow.addColorStop(0,'#fff9de');
+  glow.addColorStop(1,'#d8b878');
+  ctx.fillStyle=glow;
+  ctx.fill();
+  ctx.clip();
+  if(!waxing) ctx.scale(-1,1);
+  if(r>60){
+    ctx.fillStyle='#836e5020';
+    for(const [x,y,size] of [[-.44,-.29,.27],[-.24,-.42,.17],[-.67,.04,.15],[-.44,.2,.1],[.2,-.38,.14],[.42,-.15,.2],[.7,-.29,.08],[.56,.12,.1],[.02,.24,.07],[-.15,.6,.06]]){
+      ctx.beginPath();
+      ctx.arc(x,y,size,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function phaseAt(ms,canvas){
+  const time = new Date(ms);
+  const angle = Astronomy.MoonPhase(time);
+  const fraction = Astronomy.Illumination('Moon',time).phase_fraction;
+  paint(canvas,fraction,angle<180);
+  return {fraction,name:phases[Math.round(angle/45)%8]};
+}
+
+function buildMonth(year,month){
+  const start=Date.UTC(year,month,1)-offset;
+  const end=Date.UTC(year,month+1,1)-offset;
+  get('month').textContent=year+' 年 '+(month+1)+' 月';
+  get('prev').disabled=year===1900 && month===0;
+  get('next').disabled=year===2100 && month===11;
+  grid.replaceChildren();
+  for(const label of '一二三四五六日'){
+    const span=document.createElement('span');
+    span.textContent=label;
+    grid.append(span);
+  }
+  for(let t=start;t<end;t+=day){
+    const date=local(t).slice(0,10);
+    const button=document.createElement('button');
+    const disk=document.createElement('canvas');
+    disk.width=disk.height=96;
+    disk.setAttribute('aria-hidden','true');
+    const phase=phaseAt(t+20*3600000,disk);
+    button.append(disk,String(Number(date.slice(-2))));
+    button.dataset.date=date;
+    button.setAttribute('aria-label',date+' '+phase.name);
+    if(t===start) button.style.gridColumnStart=(new Date(t+offset).getUTCDay()+6)%7+1;
+    button.onclick=()=>show(date);
+    grid.append(button);
+  }
+  events.replaceChildren();
+  for(let q=Astronomy.SearchMoonQuarter(new Date(start)); q.time.date.getTime()<end; q=Astronomy.NextMoonQuarter(q)){
+    const ms=q.time.date.getTime();
+    const rounded=local(ms+30000);
+    const button=document.createElement('button');
+    const name=document.createElement('b');
+    name.textContent=quarters[q.quarter];
+    button.append(name,rounded.slice(5,10).replace('-','/')+' '+rounded.slice(11,16));
+    button.onclick=()=>show(local(ms).slice(0,10),ms,button,q.quarter);
+    events.append(button);
+  }
+}
+
+function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
+  selectedDate=date;
+  dateInput.value=date;
+  const key=date.slice(0,7);
+  if(visibleMonth!==key){
+    buildMonth(Number(date.slice(0,4)),Number(date.slice(5,7))-1);
+    visibleMonth=key;
+  }
+  for(const b of grid.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.date===date));
+  for(const b of events.children) b.setAttribute('aria-pressed',String(b===eventButton));
+  const phase=phaseAt(ms,document.querySelector('#night canvas'));
+  const lastNew=Astronomy.SearchMoonPhase(0,new Date(ms),-32);
+  const age=quarter===0?0:(ms-lastNew.date.getTime())/day;
+  get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ');
+  const near = !eventButton && phases.indexOf(phase.name)%2===0;
+  get('name').textContent=(near?'近':'')+phase.name;
+  if(eventButton && get('night').getBoundingClientRect().top<0) get('night').scrollIntoView({block:'center'});
+  get('light').textContent='亮面比例 '+(phase.fraction*100).toFixed(1)+'%';
+  get('age').textContent='月龄 '+age.toFixed(1)+' 天';
+}
+
+function shift(delta){
+  const [year,month,date]=selectedDate.split('-').map(Number);
+  const last=new Date(Date.UTC(year,month+delta,0)).getUTCDate();
+  show(local(Date.UTC(year,month-1+delta,Math.min(date,last))).slice(0,10));
+}
+get('prev').onclick=()=>shift(-1);
+get('next').onclick=()=>shift(1);
+dateInput.onchange=()=>{if(dateInput.reportValidity())show(dateInput.value)};
+get('today').onclick=()=>show(local(Date.now()).slice(0,10));
+get('today').click();
