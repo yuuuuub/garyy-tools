@@ -180,10 +180,11 @@ const quizQuestions = [
 let currentQuestion = 0;
 let quizScore = 0;
 
-const quizTemplate = document.getElementById('quiz-container').innerHTML;
+let quizTemplate;
 let quizTimer;
 function startQuiz() {
     clearTimeout(quizTimer);
+    quizTemplate ??= document.getElementById('quiz-container').innerHTML;
     document.getElementById('quiz-container').innerHTML = quizTemplate;
     const container = document.getElementById('quiz-container');
     if (container) {

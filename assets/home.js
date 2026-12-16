@@ -6,7 +6,9 @@ const collection=[
   ['invoice-organizer','发票智能整理','批量整理电子发票，汇总金额并导出台账。','Invoices','Organize invoices and export a ledger.','邮箱 办公 报销 PDF Excel ZIP CSV'],
   ['lifepath-kline','人生 K 线','从八字排盘出发，读一张人生起伏图。','Life Chart','Visualize a traditional Four Pillars reading.','命运 趋势 命理 k线 bazi'],
   ['astrological','占星学入门','认识星座、行星与宫位，读懂第一张星盘。','Astrology','A guide to signs, planets and birth charts.','星象 星盘 相位 天文 测验 十二星座'],
-  ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT']
+  ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT'],
+  ['qr-studio','二维码工坊','给文字和链接生成二维码，支持 PNG 和 SVG。','QR Studio','Turn text into downloadable QR codes.','扫码 链接 二维码 PNG SVG QR'],
+  ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');

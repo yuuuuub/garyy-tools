@@ -552,6 +552,7 @@
             ShareFeature.init();
             BookmarkFeature.init();
             PrintFeature.init();
+            document.querySelector(".reading-bar")?.removeAttribute("inert");
 
             // 导出到全局，方便调试
             window.SearchFeature = SearchFeature;
