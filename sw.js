@@ -1,7 +1,7 @@
-const CACHE='garyy-tools-paper-v2';
+const CACHE='garyy-tools-paper-v3';
 const OFFLINE='/offline.html';
 const SHELL=['/','/assets/kit.js','/assets/mark.svg','/assets/paper.css','/assets/home.css','/assets/home.js','/assets/lake.webp',OFFLINE,
-  ...['xunwu','invoice-organizer','lifepath-kline','astrological','ai-tool-nav','qr-studio','photo-palette'].map(s=>'/assets/'+s+'.svg')];
+  ...['xunwu','invoice-organizer','lifepath-kline','astrological','ai-tool-nav','qr-studio','photo-palette','six-coins','bazi-calendar'].map(s=>'/assets/'+s+'.svg')];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
 });

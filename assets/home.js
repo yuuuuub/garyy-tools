@@ -8,7 +8,9 @@ const collection=[
   ['astrological','占星学入门','认识星座、行星与宫位，读懂第一张星盘。','Astrology','A guide to signs, planets and birth charts.','星象 星盘 相位 天文 测验 十二星座'],
   ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT'],
   ['qr-studio','二维码工坊','给文字和链接生成二维码，支持 PNG 和 SVG。','QR Studio','Turn text into downloadable QR codes.','扫码 链接 二维码 PNG SVG QR'],
-  ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS']
+  ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS'],
+  ['six-coins','六爻起卦','掷铜钱得本卦与之卦，细读动爻和卦辞。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦'],
+  ['bazi-calendar','八字排盘','输入公历出生时间，查看四柱、五行与纳音。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
