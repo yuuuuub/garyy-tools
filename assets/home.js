@@ -12,7 +12,8 @@ const collection=[
   ['six-coins','六爻起卦','掷铜钱得本卦与之卦，细读动爻和卦辞。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦'],
   ['bazi-calendar','八字排盘','输入公历出生时间，查看四柱、五行与纳音。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支'],
   ['tarot','塔罗手札','抽一张今日牌，或用三张牌梳理一个问题。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 正逆位 tarot'],
-  ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua']
+  ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua'],
+  ['sky-wheel','行星星盘','按时间查看日月与行星的星座、度数和相位。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 astrology']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
