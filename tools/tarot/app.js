@@ -44,7 +44,7 @@ function deal(count) {
   triple.setAttribute('aria-pressed', count === 3);
   positions = count === 1 ? ['今日提示'] : ['现状','阻力','行动'];
   revealed = 0;
-  const remaining = deck.slice();
+  const remaining = packs[pack.value].slice();
   spread.replaceChildren();
   notes.replaceChildren();
   hint.textContent = '点击牌背翻开，查看对应的思考提示。';
@@ -80,6 +80,35 @@ function deal(count) {
     spread.append(button);
   }
 }
+
+const pack = document.querySelector('#pack');
+const packs = {all: deck.concat(minor), major: deck, minor};
+pack.onchange = () => deal(positions.length);
+
+const suit = document.querySelector('#suit');
+const card = document.querySelector('#card');
+const entry = document.querySelector('#entry');
+function showCard() {
+  const [name, icon, upright, reversed, englishName] = packs.all[card.value];
+  entry.querySelector('img').src = 'icons/' + icon + '.svg';
+  entry.querySelector('h2').textContent = name;
+  entry.querySelector('small').textContent = englishName || '大阿卡纳 · ' + card.value;
+  const [up, down] = entry.querySelectorAll('p');
+  up.textContent = '正位 · ' + upright;
+  down.textContent = '逆位 · ' + reversed;
+}
+function listCards() {
+  card.replaceChildren();
+  packs.all.forEach(([name], i) => {
+    if (suit.selectedIndex === 0 ? i < deck.length : name.startsWith(suit.value)) {
+      card.add(new Option(name, i));
+    }
+  });
+  showCard();
+}
+suit.onchange = listCards;
+card.onchange = showCard;
+listCards();
 
 single.onclick = () => deal(1);
 triple.onclick = () => deal(3);
