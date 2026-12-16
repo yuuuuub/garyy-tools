@@ -1,0 +1,87 @@
+'use strict';
+
+const deck = [
+  ['愚人','feather','哪一步足够小，今天就能试？','启程之前，先确认自己愿意承担多少代价。'],
+  ['魔术师','wand','把手边的两种资源组合起来，试做一个小样。','列出已经答应的事，先兑现其中一件。'],
+  ['女祭司','moon','留十分钟安静下来，写下最先浮现的感受。','哪些空白正被猜测填满？试着核对一个事实。'],
+  ['女皇','flower','给最近正在萌芽的想法留一段时间。','照顾别人的同时，今天想为自己留点什么？'],
+  ['皇帝','crown','为反复出现的问题定一条清楚的规则。','有哪条旧规矩已经完成了它的任务？'],
+  ['教皇','building-castle','向一位有经验的人请教具体做法。','某个习惯源于谁的期待？写下自己的判断。'],
+  ['恋人','heart','在两个选择之间，哪一个更符合你珍视的东西？','把各自的期待说清楚，再讨论承诺。'],
+  ['战车','horse','选定一个方向，明确今天能抵达的小目标。','检查自己赶时间的原因，给计划留一点余地。'],
+  ['力量','infinity','遇到阻力时，试着放缓语速再回应。','找出最近让你疲惫的一件事，允许自己休息。'],
+  ['隐士','lamp','合上信息流，单独想一想最难回答的问题。','找一位可信赖的人，分享你最近的困惑。'],
+  ['命运之轮','wheel','观察反复出现的节奏，这一轮可以调整什么？','变化来临时，先列出你仍能掌握的部分。'],
+  ['正义','scale','用同一把尺子衡量双方的付出与需求。','如果交换位置，你会怎样看待这件事？'],
+  ['倒吊人','hourglass','暂时搁置原来的答案，从相反方向想一次。','等待了这么久，什么信号会让你开始行动？'],
+  ['死神','meteor','一次告别可以腾出空间。什么已经自然结束？','找出你舍不得放下的部分，试着单独保留它。'],
+  ['节制','droplet','把两种节奏调到都能持续的程度。','一天里哪段时间最拥挤？挪走一件小事。'],
+  ['恶魔','flame','留意一种难以抗拒的诱惑，看看它满足了什么。','想起一次成功拒绝的经历，今天能借用什么？'],
+  ['高塔','tower','如果原先的假设改变了，哪些基础仍然可靠？','趁问题还小，修补一个被反复忽略的细节。'],
+  ['星星','stars','回想一件让你重新有期待的事，把它排进日程。','降低今天的目标，给自己一点恢复的时间。'],
+  ['月亮','mountain','把你看见的和想象的分别写下，留待明天核对。','哪一个疑问正在变清晰？用一句话记下来。'],
+  ['太阳','sun','分享一个真实的小进展，让快乐有具体的形状。','给自己一点无需表现的时间，看看什么让你轻松。'],
+  ['审判','bell','回顾上一次类似选择，今天会怎样回应？','把严厉的自我评价改写成一项具体改进。'],
+  ['世界','world','为完成的事做个小结，向帮助过你的人道谢。','给拖延的收尾工作设定一个可行的结束条件。']
+];
+
+const spread = document.querySelector('#spread');
+const notes = document.querySelector('#notes');
+const hint = document.querySelector('#hint');
+const single = document.querySelector('#single');
+const triple = document.querySelector('#triple');
+let positions;
+let revealed;
+
+function drawIndex(size) {
+  const byte = new Uint8Array(1);
+  do { crypto.getRandomValues(byte); } while (byte[0] >= 256 - 256 % size);
+  return byte[0] % size;
+}
+
+function deal(count) {
+  single.setAttribute('aria-pressed', count === 1);
+  triple.setAttribute('aria-pressed', count === 3);
+  positions = count === 1 ? ['今日提示'] : ['现状','阻力','行动'];
+  revealed = 0;
+  const remaining = deck.slice();
+  spread.replaceChildren();
+  notes.replaceChildren();
+  hint.textContent = '点击牌背翻开，查看对应的思考提示。';
+  for (const position of positions) {
+    const [name, icon, upright, reversed] = remaining.splice(drawIndex(remaining.length), 1)[0];
+    const flipped = drawIndex(2) === 1;
+    const orientation = flipped ? '逆位' : '正位';
+    const button = document.createElement('button');
+    button.className = 'back';
+    button.textContent = position;
+    const article = document.createElement('article');
+    article.hidden = true;
+    notes.append(article);
+    button.onclick = () => {
+      button.disabled = true;
+      button.className = '';
+      const image = new Image();
+      image.src = 'icons/' + icon + '.svg';
+      image.alt = '';
+      if (flipped) image.className = 'reversed';
+      const side = document.createElement('small');
+      side.textContent = orientation;
+      button.replaceChildren(name, image, side);
+      const heading = document.createElement('h2');
+      heading.textContent = position + ' · ' + name + '（' + orientation + '）';
+      const description = document.createElement('p');
+      description.textContent = flipped ? reversed : upright;
+      article.append(heading, description);
+      article.hidden = false;
+      revealed++;
+      hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
+    };
+    spread.append(button);
+  }
+}
+
+single.onclick = () => deal(1);
+triple.onclick = () => deal(3);
+document.querySelector('#shuffle').onclick = () => deal(positions.length);
+deal(1);
