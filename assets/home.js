@@ -1,0 +1,89 @@
+'use strict';
+mountMast(true);
+const el=id=>document.getElementById(id);
+const collection=[
+  ['xunwu','寻物神技','失物时间与方位线索，帮你回想可能的去处。','Lost & Found','Explore traditional clues for a misplaced item.','丢失 找东西 物品 民俗 玄学 时辰'],
+  ['invoice-organizer','发票智能整理','批量整理电子发票，汇总金额并导出台账。','Invoices','Organize invoices and export a ledger.','邮箱 办公 报销 PDF Excel ZIP CSV'],
+  ['lifepath-kline','人生 K 线','从八字排盘出发，读一张人生起伏图。','Life Chart','Visualize a traditional Four Pillars reading.','命运 趋势 命理 k线 bazi'],
+  ['astrological','占星学入门','认识星座、行星与宫位，读懂第一张星盘。','Astrology','A guide to signs, planets and birth charts.','星象 星盘 相位 天文 测验 十二星座'],
+  ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT']
+];
+let tab=0,mode=read('layout')==='list'?'list':'grid';
+const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
+const q=el('query'),engine=el('engine'),cards=el('cards'),empty=el('empty'),privacy=el('privacy');
+const normalize=x=>x.toLowerCase().replace(/\s/g,'');
+const tr=(id,str)=>el(id).textContent=str;
+const label=(node,name)=>{node.title=name;node.setAttribute('aria-label',name)};
+const dialog=document.querySelector('dialog');
+privacy.textContent=pick('隐私说明','Privacy');
+privacy.onclick=()=>dialog.showModal();
+dialog.querySelector('h2').textContent=privacy.textContent;
+dialog.querySelector('p').textContent=pick('收藏、浏览记录和偏好保存在当前浏览器。站内搜索和本地发票整理无需上传数据。选择外部搜索、邮箱归档或 AI 解读时，你提交的内容会发送给相应服务。请勿填写与功能无关的个人信息。','Favorites, history and settings stay in this browser. Site search and local invoice processing happen on your device. External search, email archiving and AI readings send the submitted information to the relevant provider.');
+dialog.querySelector('button').textContent=pick('知道了','Close');
+if(english){
+ document.documentElement.lang='en';
+ document.title='Gary’s Tools · Everyday Tools';
+ tr('title','Everyday Tools');tr('tagline','A small collection for everyday life.');
+ document.querySelector('.stamp').hidden=true;
+ q.placeholder='Search tools';label(q,'Search tools');label(engine,'Search scope');engine.options[0].text='Site';label(el('go'),'Search');
+}
+el('lens').innerHTML=glyph('search');
+el('random').innerHTML=glyph('shuffle')+pick('随机打开','Random');
+el('random').onclick=()=>location.assign('/tools/'+collection[Math.floor(Math.random()*collection.length)][0]+'/');
+q.value=new URLSearchParams(location.search).get('q')||'';
+engine.value=q.value?'site':read('search_engine','site');
+if(!engine.value)engine.value='site';
+engine.onchange=()=>{write('search_engine',engine.value);render();q.focus()};
+function showTab(i){
+ tab=i;q.value='';render();
+}
+tabs.forEach((button,i)=>button.onclick=()=>showTab(i));
+modes.forEach((button,i)=>{
+ button.innerHTML=glyph(button.dataset.mode);
+ label(button,i?pick('列表视图','List view'):pick('网格视图','Grid view'));
+ button.onclick=()=>{mode=button.dataset.mode;write('layout',mode);render()};
+});
+function render(){
+ const term=engine.value==='site'?normalize(q.value):'';
+ const favs=savedList('favs'),recent=savedList('recent');
+ const shown=collection.filter(([id,...words])=>(!tab||(tab===1?favs:recent).includes(id))&&normalize(words.join(' ')+id).includes(term));
+ if(tab===2)shown.sort((a,b)=>recent.indexOf(a[0])-recent.indexOf(b[0]));
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
+ modes.forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
+ tr('heading',term?pick('搜索结果','Results'):pick(['精选工具','我的收藏','最近使用'][tab],['Selected tools','Favorites','Recent'][tab]));
+ tr('count',String(shown.length).padStart(2,'0'));
+ cards.className=mode;
+ cards.replaceChildren();
+ for(const [id,zh,desc,en,engDesc] of shown){
+  const article=document.createElement('article'),name=pick(zh,en),liked=favs.includes(id);
+  article.className='card';
+  article.innerHTML='<a href="/tools/'+id+'/"><img src="/assets/'+id+'.svg" alt=""><h3>'+name+glyph('arrow')+'</h3><p>'+pick(desc,engDesc)+'</p></a><button aria-pressed="'+liked+'">'+glyph('heart')+'</button>';
+  const b=article.querySelector('button');
+  label(b,(liked?pick('取消收藏','Unfavorite '):pick('收藏','Favorite '))+name);
+  b.onclick=()=>{
+   const arr=savedList('favs');
+   write('favs',JSON.stringify(arr.includes(id)?arr.filter(x=>x!==id):[...arr,id]));
+   render();(cards.querySelector('a[href="/tools/'+id+'/"] + button')||tabs[tab]).focus({preventScroll:true});
+  };
+  cards.append(article);
+ }
+ empty.hidden=shown.length!==0;
+ empty.querySelector('p').textContent=term?pick('没有匹配的工具，请换个关键词。','No matches. Try another keyword.'):tab===1?pick('点击工具右上角的爱心，即可在这里找到它。','Tap a heart to save a tool here.'):pick('打开过的工具会出现在这里。','Your recent tools will appear here.');
+ empty.querySelector('button').textContent=pick('查看全部工具','View all tools');
+ empty.querySelector('button').onclick=()=>showTab(0);
+}
+q.oninput=render;
+el('find').onsubmit=e=>{
+ e.preventDefault();
+ if(engine.value==='site'){cards.querySelector('a')?.click();return}
+ if(q.value.trim())window.open((engine.value==='google'?'https://www.google.com/search?q=':'https://www.baidu.com/s?wd=')+encodeURIComponent(q.value.trim()),'_blank','noopener');
+};
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||dialog.open)return;
+ if((e.key==='/'&&document.activeElement!==q)||((e.ctrlKey||e.metaKey)&&e.key==='k')){e.preventDefault();q.focus();q.select()}
+ if(e.key==='Escape'){q.value='';q.blur();render()}
+});
+window.addEventListener('pageshow',render);
+window.addEventListener('storage',render);
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

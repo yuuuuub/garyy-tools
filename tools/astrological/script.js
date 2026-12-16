@@ -661,7 +661,6 @@
             Interactions.initSmoothScroll();
             
             // Performance optimizations
-            Performance.preloadResources();
             Performance.optimizeScroll();
             
             // Log success

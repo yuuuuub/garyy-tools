@@ -14,7 +14,7 @@
         storageKeys: {
             theme: 'astrological_theme',
             fontSize: 'astrological_font_size',
-            bookmarks: 'astrological_bookmarks'
+
         }
     };
 
@@ -71,7 +71,7 @@
             this.modal = document.getElementById('search-modal');
             this.input = document.getElementById('search-input');
             this.results = document.getElementById('search-results');
-            
+
             const toggleBtn = document.getElementById('search-toggle');
             const closeBtn = document.getElementById('search-close');
 
@@ -81,7 +81,7 @@
             // 事件监听
             toggleBtn?.addEventListener('click', () => this.open());
             closeBtn?.addEventListener('click', () => this.close());
-            
+
             this.input?.addEventListener('input', utils.debounce((e) => {
                 this.search(e.target.value);
             }, CONFIG.searchDebounce));
@@ -122,13 +122,14 @@
 
             // 收集卡片（行星、星座、相位等）
             const cards = document.querySelectorAll('article[role="listitem"]');
-            cards.forEach(card => {
+            cards.forEach((card, index) => {
+                card.id ||= "entry-" + index;
                 const heading = card.querySelector('h3');
                 const title = heading?.textContent || '';
                 const content = card.textContent.substring(0, 200);
 
                 this.searchData.push({
-                    id: heading?.id || card.closest('section')?.id,
+                    id: card.id,
                     title,
                     content,
                     type: 'card'
@@ -161,6 +162,7 @@
                 return;
             }
 
+            query = query.trim();
             const lowerQuery = query.toLowerCase();
             const matches = this.searchData.filter(item => {
                 return item.title.toLowerCase().includes(lowerQuery) ||
@@ -185,7 +187,7 @@
 
         highlight(text, query) {
             if (!query) return text;
-            const regex = new RegExp(`(${query})`, 'gi');
+            const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
             return text.replace(regex, '<mark class="bg-yellow-500 text-black">$1</mark>');
         }
     };
@@ -220,7 +222,7 @@
 
             // 使用 data-theme 属性来控制主题
             this.body.setAttribute('data-theme', theme);
-            
+
             if (theme === 'light') {
                 this.body.classList.remove('bg-black', 'text-gray-100');
                 this.body.classList.add('bg-gray-50', 'text-gray-900');
@@ -246,7 +248,7 @@
         init() {
             this.body = document.body;
             this.display = document.getElementById('font-size-display');
-            
+
             const decreaseBtn = document.getElementById('font-decrease');
             const increaseBtn = document.getElementById('font-increase');
 
@@ -292,7 +294,7 @@
         init() {
             this.sidebar = document.getElementById('sidebar-toc');
             this.nav = document.getElementById('toc-nav');
-            
+
             const toggleBtn = document.getElementById('toc-toggle');
             const closeBtn = document.getElementById('toc-close');
 
@@ -318,7 +320,7 @@
                 const id = section.id;
                 const heading = section.querySelector('h2');
                 const title = heading?.textContent || id;
-                
+
                 return `
                     <a href="#${id}" 
                        class="block py-2 px-3 mb-1 text-gray-300 hover:text-indigo-400 hover:bg-gray-800 rounded transition-colors toc-link"
@@ -426,21 +428,21 @@
                         <h3 class="text-xl font-semibold text-white mb-4">分享到</h3>
                         <div class="grid grid-cols-2 gap-4 mb-4">
                             <a href="https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(url)}" 
-                               target="_blank" 
+                               target="_blank" rel="noopener"
                                class="flex items-center justify-center p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors">
                                 Twitter
                             </a>
                             <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" 
-                               target="_blank" 
+                               target="_blank" rel="noopener"
                                class="flex items-center justify-center p-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
                                 Facebook
                             </a>
                             <a href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${text}" 
-                               target="_blank" 
+                               target="_blank" rel="noopener"
                                class="flex items-center justify-center p-3 bg-blue-400 hover:bg-blue-500 text-white rounded-lg transition-colors">
                                 Telegram
                             </a>
-                            <button onclick="navigator.clipboard.writeText('${url}').then(() => alert('链接已复制！'))" 
+                            <button onclick="navigator.clipboard.writeText(location.href).then(() => alert('链接已复制！'))"
                                     class="flex items-center justify-center p-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
                                 复制链接
                             </button>
@@ -470,35 +472,27 @@
     const BookmarkFeature = {
         toggleBtn: null,
         icon: null,
-        currentUrl: '',
+
 
         init() {
             this.toggleBtn = document.getElementById('bookmark-toggle');
             this.icon = document.getElementById('bookmark-icon');
-            this.currentUrl = window.location.href;
+
 
             this.updateIcon();
             this.toggleBtn?.addEventListener('click', () => this.toggle());
         },
 
         isBookmarked() {
-            const bookmarks = utils.getStorage(CONFIG.storageKeys.bookmarks, []);
-            return bookmarks.includes(this.currentUrl);
+            return savedList('favs').includes('astrological');
         },
 
         toggle() {
-            let bookmarks = utils.getStorage(CONFIG.storageKeys.bookmarks, []);
-            const isBookmarked = bookmarks.includes(this.currentUrl);
-
-            if (isBookmarked) {
-                bookmarks = bookmarks.filter(url => url !== this.currentUrl);
-                this.showMessage('已取消收藏');
-            } else {
-                bookmarks.push(this.currentUrl);
-                this.showMessage('已添加收藏');
-            }
-
-            utils.setStorage(CONFIG.storageKeys.bookmarks, bookmarks);
+            const isBookmarked = this.isBookmarked();
+            const favs = savedList('favs').filter(x => x !== 'astrological');
+            if (!isBookmarked) favs.push('astrological');
+            write('favs', JSON.stringify(favs));
+            this.showMessage(isBookmarked ? '已取消收藏' : '已添加收藏');
             this.updateIcon();
         },
 
@@ -552,7 +546,7 @@
     function initialize() {
         try {
             SearchFeature.init();
-            ThemeFeature.init();
+
             FontSizeFeature.init();
             TOCFeature.init();
             ShareFeature.init();

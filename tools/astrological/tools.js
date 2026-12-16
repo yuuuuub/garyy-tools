@@ -26,7 +26,9 @@ function checkZodiac() {
     const symbol = document.getElementById('zodiac-symbol');
     const name = document.getElementById('zodiac-name');
 
-    if (!month || !day || day < 1 || day > 31) {
+    result.classList.add('hidden');
+    const year = Number(document.getElementById('birth-month').value.split('-')[0]);
+    if (!month || !year || !day || !document.getElementById('birth-day').checkValidity() || day < 1 || day > new Date(year, month, 0).getDate()) {
         alert('请输入有效的日期');
         return;
     }
@@ -47,7 +49,7 @@ function checkZodiac() {
                 break;
             }
         } else {
-            if ((month === startMonth && day >= startDay) || (month === endMonth && day <= endDay) || month === 12 || month === 1) {
+            if ((month === startMonth && day >= startDay) || (month === endMonth && day <= endDay)) {
                 zodiac = name;
                 break;
             }
@@ -81,23 +83,25 @@ let memoryGameCards = [];
 let flippedCards = [];
 let matches = 0;
 
+let memoryTimer;
 function startMemoryGame() {
+    clearTimeout(memoryTimer);
     const game = document.getElementById('memory-game');
     const score = document.getElementById('game-score');
-    
+
     if (game && score) {
         game.classList.remove('hidden');
         score.classList.remove('hidden');
         game.innerHTML = '';
         matches = 0;
         flippedCards = [];
-        
+
         // 选择5个行星
         const selected = planets.slice(0, 5).sort(() => Math.random() - 0.5);
         memoryGameCards = [...selected, ...selected].sort(() => Math.random() - 0.5);
-        
+
         memoryGameCards.forEach((planet, index) => {
-            const card = document.createElement('div');
+            const card = document.createElement('button');
             card.className = 'memory-card cursor-pointer';
             card.dataset.index = index;
             card.innerHTML = `
@@ -114,7 +118,7 @@ function startMemoryGame() {
             card.addEventListener('click', () => flipCard(index));
             game.appendChild(card);
         });
-        
+
         document.getElementById('matches').textContent = '0';
     }
 }
@@ -122,12 +126,12 @@ function startMemoryGame() {
 function flipCard(index) {
     const card = document.querySelector(`[data-index="${index}"]`);
     if (!card || card.classList.contains('flipped') || flippedCards.length >= 2) return;
-    
+
     card.classList.add('flipped');
     flippedCards.push({ index, planet: memoryGameCards[index] });
-    
+
     if (flippedCards.length === 2) {
-        setTimeout(() => {
+        memoryTimer = setTimeout(() => {
             const [first, second] = flippedCards;
             if (first.planet.symbol === second.planet.symbol) {
                 matches++;
@@ -176,7 +180,11 @@ const quizQuestions = [
 let currentQuestion = 0;
 let quizScore = 0;
 
+const quizTemplate = document.getElementById('quiz-container').innerHTML;
+let quizTimer;
 function startQuiz() {
+    clearTimeout(quizTimer);
+    document.getElementById('quiz-container').innerHTML = quizTemplate;
     const container = document.getElementById('quiz-container');
     if (container) {
         container.classList.remove('hidden');
@@ -191,13 +199,13 @@ function showQuestion() {
         showQuizResult();
         return;
     }
-    
+
     const question = quizQuestions[currentQuestion];
     const questionEl = document.getElementById('quiz-question');
     const optionsEl = document.getElementById('quiz-options');
     const progressEl = document.getElementById('quiz-progress');
     const resultEl = document.getElementById('quiz-result');
-    
+
     if (questionEl) questionEl.textContent = question.question;
     if (optionsEl) {
         optionsEl.innerHTML = question.options.map((option, index) => `
@@ -215,7 +223,7 @@ function selectAnswer(selected) {
     const question = quizQuestions[currentQuestion];
     const resultEl = document.getElementById('quiz-result');
     const optionsEl = document.getElementById('quiz-options');
-    
+
     if (selected === question.correct) {
         quizScore++;
         if (resultEl) {
@@ -228,7 +236,7 @@ function selectAnswer(selected) {
             resultEl.textContent = `✗ 回答错误。正确答案是: ${question.options[question.correct]}`;
         }
     }
-    
+
     if (resultEl) resultEl.classList.remove('hidden');
     if (optionsEl) {
         const buttons = optionsEl.querySelectorAll('button');
@@ -241,9 +249,9 @@ function selectAnswer(selected) {
             }
         });
     }
-    
+
     currentQuestion++;
-    setTimeout(() => showQuestion(), 2000);
+    quizTimer = setTimeout(showQuestion, 1300);
 }
 
 function showQuizResult() {
@@ -254,7 +262,7 @@ function showQuizResult() {
                 <h3 class="text-2xl font-semibold text-white mb-4">测验完成！</h3>
                 <div class="text-4xl font-bold text-indigo-400 mb-4">${quizScore}/${quizQuestions.length}</div>
                 <p class="text-gray-300 mb-4">你答对了 ${quizScore} 道题</p>
-                <button onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg transition-colors">
+                <button onclick="startQuiz()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg transition-colors">
                     重新开始
                 </button>
             </div>

@@ -17,6 +17,12 @@ export async function onRequest(context) {
     'Access-Control-Allow-Headers': 'Content-Type',
   };
 
+  if (request.method === 'GET') {
+    return Response.json({ available: Boolean(env.DEEPSEEK_API_KEY) }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
   if (request.method === 'OPTIONS') {
     return new Response(null, { headers: respHeaders });
   }
