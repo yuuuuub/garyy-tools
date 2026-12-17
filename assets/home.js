@@ -18,7 +18,8 @@ const collection=[
   ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘'],
   ['moon','月相历','逐日看月亮盈亏，查朔、望与上下弦的时刻。','Moon Calendar','Explore lunar phases and exact quarter times.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 天文 moon phase'],
   ['hou','七十二候','查二十四节气的交节时刻，读每一候的草木鸟兽。','Seasonal Almanac','Explore 24 solar terms and 72 seasonal signs.','物候 二十四节气 24节气 历法 节令 四季 小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 七十二候 72候'],
-  ['nine-stars','九宫飞星','对照流年与流月飞星，按节令查看九宫变化。','Nine Stars','Compare annual and monthly stars on a Lo Shu grid.','风水 玄空 洛书 九星 流年 流月 飞星盘 方位 八卦 九宫格 入中 flying stars']
+  ['nine-stars','九宫飞星','对照流年与流月飞星，按节令查看九宫变化。','Nine Stars','Compare annual and monthly stars on a Lo Shu grid.','风水 玄空 洛书 九星 流年 流月 飞星盘 方位 八卦 九宫格 入中 flying stars'],
+  ['mansions','二十八宿','查值日星宿，读四象七宿，试试辨星小测。','Lunar Mansions','Explore the 28 lunar mansions and test your recall.','星宿 值日 四象 青龙 白虎 朱雀 玄武 七曜 28宿 角木蛟 传统天文']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
