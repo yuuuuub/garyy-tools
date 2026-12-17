@@ -13,7 +13,7 @@ const collection=[
   ['bazi-calendar','八字排盘','查看四柱、五行与纳音，点读十神和藏干。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','从 78 张塔罗牌中抽牌，或查阅正逆位提示。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 tarot'],
   ['plum-oracle','梅花易数','按时间或双数起卦，对照十二时辰的卦象。','Plum Blossom','Compare hexagrams by time or cast with two numbers.','易经 数字 双数 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
-  ['sky-wheel','行星星盘','按时间查看日月与行星的星座、度数和相位。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 astrology'],
+  ['sky-wheel','行星星盘','查星座、度数与相位，浏览全年行星逆行历。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
   ['zhouyi','周易卦典','按卦象或经文查找六十四卦，点爻看变化。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易'],
   ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘'],
   ['moon','月相历','逐日看月亮盈亏，查朔、望与上下弦的时刻。','Moon Calendar','Explore lunar phases and exact quarter times.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 天文 moon phase'],

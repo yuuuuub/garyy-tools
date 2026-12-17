@@ -16,6 +16,7 @@ const context = canvas.getContext('2d');
 const day = 86400000;
 let positions = [];
 let selected = null;
+let planetIndex = 0;
 
 function point(angle, radius) {
   const radians = angle * Math.PI / 180;
@@ -144,6 +145,7 @@ function calculate() {
       buttons.append(button);
     }
     refresh();
+    showMotion(instant);
     byId('before').disabled = dateField.value === dateField.min;
     byId('after').disabled = dateField.value === dateField.max;
     byId('status').textContent = dateField.value + ' ' + timeField.value + ' · 北京时间';
@@ -181,4 +183,92 @@ byId('now').onclick = now;
 new MutationObserver(() => {
   if (positions.length) refresh();
 }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+function jumpTo(ms) {
+  const stamp = Motion.local(ms);
+  dateField.value = stamp.slice(0,10);
+  timeField.value = stamp.slice(11);
+  calculate();
+}
+
+function changeYear(amount) {
+  const [year,month,date] = dateField.value.split('-').map(Number);
+  const last = new Date(Date.UTC(year+amount,month,0)).getUTCDate();
+  dateField.valueAsNumber = Date.UTC(year+amount,month-1,Math.min(last,date));
+  calculate();
+}
+
+function showMotion(instant) {
+  const year = Number(dateField.value.slice(0,4));
+  const {start,end,rows} = Motion.annual(year,bodies.slice(2));
+  const fraction = ms => 100*(ms-start)/(end-start)+'%';
+  const tracks = byId('tracks');
+  const axis = document.querySelector('.axis div');
+  byId('annualTitle').textContent = year+' 年逆行历';
+  byId('prior').disabled = year===1900;
+  byId('later').disabled = year===2100;
+  axis.replaceChildren();
+  for(let m=0; m<12; m++) {
+    const label=document.createElement('span');
+    label.textContent=m+1;
+    label.style.left=fraction(Date.UTC(year,m,1)-8*3600000);
+    axis.append(label);
+  }
+  tracks.replaceChildren();
+  rows.forEach((row,i)=>{
+    const button=document.createElement('button');
+    const track=document.createElement('span');
+    track.className='band';
+    for(const [from,to] of row.ranges) {
+      const stripe=document.createElement('i');
+      stripe.style.left=fraction(from);
+      stripe.style.width=100*(to-from)/(end-start)+"%";
+      track.append(stripe);
+    }
+    const marker=document.createElement('b');
+    marker.style.left=fraction(instant);
+    track.append(marker);
+    const direction=document.createElement('small');
+    const rate=Motion.speed(row.key,instant.getTime());
+    direction.textContent=rate<0?'逆行':'顺行';
+    direction.classList.toggle('retro',rate<0);
+    button.append(row.name,track,direction);
+    button.onclick=()=>selectPlanet(i);
+    tracks.append(button);
+  });
+  function selectPlanet(index) {
+    planetIndex=index;
+    Array.from(tracks.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+    const {name,key,ranges}=rows[index];
+    const panel=byId('stations');
+    panel.replaceChildren();
+    const title=document.createElement('strong');
+    const rate=Motion.speed(key,instant.getTime());
+    title.textContent=name+' · '+(rate<0?'逆行':'顺行')+'　'+
+      (Math.abs(rate)<0.0005?'接近静止':(rate>0?'+':'')+rate.toFixed(3)+'° / 日');
+    panel.append(title);
+    if (!ranges.length) panel.append('本年没有逆行区间。');
+    for(const [from,to] of ranges) {
+      const line=document.createElement('div');
+      function endpoint(ms,label) {
+        const btn=document.createElement('button');
+        btn.textContent=Motion.local(ms).slice(5).replace('-','/');
+        btn.setAttribute('aria-label',name+label+' '+Motion.local(ms));
+        btn.onclick=()=>{
+          selected=index+2;
+          jumpTo(ms);
+          byId('status').scrollIntoView({block:'start'});
+        };
+        return btn;
+      }
+      line.append(from===start?'上年延续':endpoint(from,'开始逆行'),'至',
+        to===end?'延至年末':endpoint(to,'恢复顺行'));
+      panel.append(line);
+    }
+  }
+  selectPlanet(planetIndex);
+}
+
+byId('prior').onclick=()=>changeYear(-1);
+byId('later').onclick=()=>changeYear(1);
 now();
