@@ -9,7 +9,7 @@ const collection=[
   ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT'],
   ['qr-studio','二维码工坊','给文字和链接生成二维码，支持 PNG 和 SVG。','QR Studio','Turn text into downloadable QR codes.','扫码 链接 二维码 PNG SVG QR'],
   ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS'],
-  ['six-coins','六爻起卦','掷铜钱得本卦与之卦，细读动爻和卦辞。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦'],
+  ['six-coins','六爻起卦','掷铜钱看卦辞，逐爻查纳甲、六亲和世应。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦'],
   ['bazi-calendar','八字排盘','查看四柱、五行与纳音，点读十神和藏干。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','从 78 张塔罗牌中抽牌，或查阅正逆位提示。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 tarot'],
   ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua'],

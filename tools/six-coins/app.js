@@ -10,6 +10,8 @@ const coins = document.querySelectorAll('.coins span');
 const names = ['老阴', '少阳', '少阴', '老阳'];
 const positions = ['初爻','二爻','三爻','四爻','五爻','上爻'];
 const values = [];
+const historyFaces = [];
+const undo = document.querySelector('#undo');
 const hexagrams = new Map();
 
 function displayText(tag, text, parent = reading) {
@@ -40,6 +42,20 @@ function showReading() {
     displayText('h3', '之卦 · 第' + changed.number + '卦 ' + changed.name.zh_hans);
     displayText('p', changed.judgment.zh_hans);
   }
+  if (original.use_line && values.every(v => v === 6 || v === 9)) {
+    const extra = original.use_line;
+    displayText('p', original.name.zh_hans + '卦' + extra.label.zh_hans + '　' + extra.text.zh_hans);
+  }
+  const links = displayText('p', '卦典 · ');
+  for (const h of new Set([original, changed])) {
+    const link = displayText('a', h.name.zh_hans + '卦 ↗', links);
+    link.href = '/tools/zhouyi/#gua-' + h.number;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    links.append('　');
+  }
+  if (typeof Najia !== 'undefined') showNajia(original, changed);
+  else displayText('p', '纳甲表加载失败，请刷新重试。');
   const details = document.createElement('details');
   displayText('summary', '展开本卦爻辞', details);
   for (const line of original.lines) {
@@ -50,6 +66,11 @@ function showReading() {
 
 function refresh() {
   const complete = values.length === 6;
+  undo.disabled = !values.length;
+  if (!complete) {
+    reading.hidden = true;
+    reading.replaceChildren();
+  }
   for (const button of [cast, finish, ...manual]) button.disabled = complete;
   finish.textContent = values.length ? '掷完余爻' : '一次成卦';
   progress.textContent = complete ? '六爻已成，向下查看卦辞。' : '下一次记录' + positions[values.length] + ' · 已得 ' + values.length + ' 爻';
@@ -66,6 +87,7 @@ function record(value, faces) {
   displayText('span', value + ' · ' + names[value - 6], row);
   lines.append(row);
   values.push(value);
+  historyFaces.push(faces);
   refresh();
 }
 
@@ -81,7 +103,17 @@ finish.onclick = () => {
 for (const button of manual) button.onclick = () => record(Number(button.value));
 const reset = document.querySelector('#reset');
 reset.disabled = true;
+undo.onclick = () => {
+  if (!values.length) return;
+  values.pop();
+  historyFaces.pop();
+  const faces = historyFaces[historyFaces.length - 1];
+  coins.forEach((coin,i) => coin.textContent = faces ? faces[i] : values.length ? '·' : '易');
+  lines.lastElementChild.remove();
+  refresh();
+};
 reset.onclick = () => {
+  historyFaces.length = 0;
   values.length = 0;
   coins.forEach(coin => coin.textContent = '易');
   lines.replaceChildren();
@@ -97,3 +129,61 @@ fetch('iching.json').then(response => response.json()).then(data => {
 }).catch(() => {
   progress.textContent = '经文加载失败，请刷新重试。';
 });
+
+function showNajia(original, changed) {
+  const branches = hex => {
+    const bits = Array.from(hex.binary, Number);
+    return Najia.najiaOf(Najia.trigramOf(bits.slice(3)).name, Najia.trigramOf(bits.slice(0,3)).name);
+  };
+  const palace = Najia.palaceOf(Array.from(original.binary, Number));
+  const base = branches(original);
+  const target = branches(changed);
+  const section = displayText('section', '');
+  section.id = 'najia';
+  displayText('h3', '纳甲装卦 · ' + palace.palace + '宫属' + palace.palaceElement + ' · ' + palace.stepName, section);
+  displayText('p', '点选一爻看六亲的由来。朱色标出变爻，变爻六亲沿用本卦宫五行。', section).className = 'note';
+  const header = displayText('div', '', section);
+  for (const label of ['爻位','世应','纳甲','六亲','变爻']) displayText('span', label, header);
+  const rows = displayText('div', '', section);
+  rows.id = 'najiaRows';
+  const detail = displayText('p', '', section);
+  detail.id = 'lineDetail';
+  detail.setAttribute('aria-live','polite');
+  const relations = {兄弟:'与卦宫五行相同',父母:'生宫',子孙:'受宫所生',妻财:'受宫所克',官鬼:'克宫'};
+  const describe = pair => {
+    const element = Najia.elementOfBranch(pair[1]);
+    const kin = Najia.relativeOf(palace.palaceElement, pair[1]);
+    return {text:pair + element, kin, reason:pair[1] + '属' + element + '，' + relations[kin] + '，故为' + kin};
+  };
+  function choose(i) {
+    for (const row of rows.children) row.setAttribute('aria-pressed', String(Number(row.value) === i));
+    const role = i+1 === palace.shi ? '（世爻）' : i+1 === palace.ying ? '（应爻）' : '';
+    const moving = original.binary[i] !== changed.binary[i];
+    detail.textContent = positions[i] + role + ' · ' + describe(base[i]).reason + '。' +
+      (moving ? '动而化' + target[i] + '，' + describe(target[i]).reason + '。' : '');
+  }
+  for (let i=5; i>=0; i--) {
+    const row = displayText('button', '', rows);
+    row.value = i;
+    const from = describe(base[i]);
+    const to = describe(target[i]);
+    const moving = original.binary[i] !== changed.binary[i];
+    const role = i+1 === palace.shi ? '世' : i+1 === palace.ying ? '应' : '·';
+    displayText('span', positions[i], row);
+    displayText('b', role, row);
+    displayText('span', from.text, row);
+    displayText('span', from.kin, row);
+    const after = displayText('span', moving ? to.text : '—', row);
+    if (moving) {
+      after.className = 'moving';
+      displayText('small', to.kin, after);
+    }
+    row.onclick = () => choose(i);
+  }
+  const first = values.findIndex(v => v === 6 || v === 9);
+  choose(first < 0 ? palace.shi - 1 : first);
+  const guide = displayText('details', '', section);
+  displayText('summary', '怎样读纳甲表', guide);
+  displayText('p', '按京房八宫法，先找本卦所在的卦宫。世爻由卦在宫中的次序决定，与它相隔三位的是应爻。下三爻按内卦配干支，上三爻按外卦配干支。', guide);
+  displayText('p', '以本宫五行为“我”，用每爻地支的五行与它对照。同我为兄弟，生我为父母，我生为子孙，我克为妻财，克我为官鬼。这里展示的是传统分类，不据此判断吉凶。', guide);
+}
