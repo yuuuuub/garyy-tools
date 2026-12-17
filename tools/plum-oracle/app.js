@@ -11,6 +11,7 @@ const trigrams = new Map();
 let summary = '';
 
 function clearReading() {
+  summary = '';
   reading.hidden = true;
   byId('feedback').textContent = '';
   if (hexagrams.size === 64) status.textContent = '';
@@ -49,26 +50,112 @@ function addFigure(title, hexagram, moving) {
   byId('texts').append(details);
 }
 
-function calculate(event) {
-  event.preventDefault();
+const date = byId('date');
+const hour = byId('hour');
+const branches = Array.from('子丑寅卯辰巳午未申酉戌亥');
+const pad = n => String(n).padStart(2, '0');
+let timed = false;
+hour.add(new Option('请选择时辰', ''));
+branches.forEach((name, i) => {
+  const range = pad((2*i+23)%24) + ':00–' + pad(2*i) + ':59';
+  hour.add(new Option(name + '时 ' + range, i+1));
+});
+
+function setNow() {
+  const bj = new Date(Date.now() + 8*3600000);
+  date.value = bj.toISOString().slice(0,10);
+  hour.value = Math.floor((bj.getUTCHours()+1)/2)%12+1;
+}
+
+function switchMode(useTime) {
+  if (timed === useTime) return;
+  timed = useTime;
   clearReading();
-  const first = Number(form.elements.upper.value);
-  const second = Number(form.elements.lower.value);
-  if (!first || !second) {
-    status.textContent = '请输入两个大于零的整数。';
-    return;
-  }
+  byId('numbers').setAttribute('aria-pressed', !timed);
+  byId('calendar').setAttribute('aria-pressed', timed);
+  byId('numeric').hidden = byId('numeric').disabled = timed;
+  byId('timed').hidden = byId('timed').disabled = !timed;
+  byId('now').hidden = !timed;
+  byId('example').textContent = timed ? '观梅占示例' : '试用示例';
+  if (timed && !date.value && !hour.value) setNow();
+}
+
+byId('numbers').onclick = () => switchMode(false);
+byId('calendar').onclick = () => switchMode(true);
+byId('now').onclick = () => {
+  setNow();
+  form.requestSubmit();
+};
+
+function timeNumbers() {
+  const [y,m,d] = date.value.split('-').map(Number);
+  const lunar = Solar.fromYmd(y,m,d).getLunar();
+  const year = lunar.getYearZhiIndex()+1;
+  const month = Math.abs(lunar.getMonth());
+  const day = lunar.getDay();
+  const h = Number(hour.value);
+  const first = year+month+day;
+  const source = date.value + ' · 农历' + lunar.toString() + ' · ' + branches[h-1] + '时';
+  const steps = '年支' + lunar.getYearZhi() + '取 ' + year + '，月取 ' + month + '，日取 ' + day +
+    '，合计 ' + first + '。再加时支数 ' + h + '，得 ' + (first+h) + '。';
+  return {first, second:first+h, source, steps};
+}
+
+function derive(first, second, total) {
   const upper = trigrams.get(order[(first - 1) % 8]);
   const lower = trigrams.get(order[(second - 1) % 8]);
-  const moving = (first + second - 1) % 6 + 1;
+  const moving = (total - 1) % 6 + 1;
   const bits = lower.binary + upper.binary;
   const values = Array.from(bits, (bit, index) => {
     const changing = index + 1 === moving;
     return bit === '1' ? (changing ? 9 : 7) : (changing ? 6 : 8);
   });
-  const original = hexagrams.get(bits);
-  const inner = hexagrams.get(nuclear(bits));
-  const changed = hexagrams.get(relatingBits(values));
+  return {upper, lower, moving, original:hexagrams.get(bits),
+    inner:hexagrams.get(nuclear(bits)), changed:hexagrams.get(relatingBits(values))};
+}
+
+function compareHours(first) {
+  const grid = byId('hours');
+  if (!grid.children.length) {
+    branches.forEach((name, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(name + '时', document.createElement('strong'), document.createElement('small'));
+      button.onclick = () => {
+        hour.value = i+1;
+        form.requestSubmit();
+      };
+      grid.append(button);
+    });
+  }
+  Array.from(grid.children).forEach((button,i) => {
+    const sum = first+i+1;
+    const {original, changed, moving} = derive(first,sum,sum);
+    button.querySelector('strong').textContent = original.name.zh_hans + ' → ' + changed.name.zh_hans;
+    button.querySelector('small').textContent = original.lines[moving-1].label.zh_hans + '动';
+    button.setAttribute('aria-pressed', Number(hour.value) === i+1);
+  });
+}
+
+function calculate(event) {
+  event.preventDefault();
+  clearReading();
+  if (timed && typeof Solar === 'undefined') {
+    status.textContent = '历法加载失败，请刷新页面或改用双数起卦。';
+    return;
+  }
+  const {first,second,source,steps} = timed ? timeNumbers() : {
+    first:Number(form.elements.upper.value), second:Number(form.elements.lower.value), source:'', steps:''
+  };
+  if (!first || !second) {
+    status.textContent = '请输入两个大于零的整数。';
+    return;
+  }
+  const total = timed ? second : first + second;
+  const {upper,lower,moving,original,inner,changed} = derive(first,second,total);
+  byId('source').hidden = byId('compare').hidden = !timed;
+  byId('source').textContent = source;
+  if (timed) compareHours(first);
   const line = original.lines.find(item => item.position === moving);
   const [body, use] = moving <= 3 ? [upper, lower] : [lower, upper];
   byId('figures').replaceChildren();
@@ -76,24 +163,31 @@ function calculate(event) {
   addFigure('本卦', original, moving);
   addFigure('互卦', inner);
   addFigure('变卦', changed);
-  byId('math').textContent = first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
-    '。两数和为 ' + (first + second) + '，自下而上第 ' + moving + ' 爻动。';
+  byId('math').textContent = steps + first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
+    '。' + (timed ? '动爻取数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
   byId('relation').textContent = '体卦 · ' + describe(body) + '　用卦 · ' + describe(use);
   byId('moving').textContent = original.name.zh_hans + '卦 · ' + line.label.zh_hans;
   byId('verse').textContent = line.text.zh_hans;
   byId('image').textContent = '小象　' + line.xiao_xiang.zh_hans;
-  summary = [byId('math').textContent,'本卦 ' + original.name.zh_hans + ' · 互卦 ' + inner.name.zh_hans +
+  summary = [source,byId('math').textContent,'本卦 ' + original.name.zh_hans + ' · 互卦 ' + inner.name.zh_hans +
     ' · 变卦 ' + changed.name.zh_hans, byId('relation').textContent, byId('moving').textContent,
-    line.text.zh_hans, '经文来源 https://github.com/spikinglabs/wengua · CC BY-SA 4.0'].join('\n');
+    line.text.zh_hans, '经文来源 https://github.com/spikinglabs/wengua · CC BY-SA 4.0'].filter(Boolean).join('\n');
   reading.hidden = false;
+  status.textContent = (timed ? branches[Number(hour.value)-1] + '时 · ' : '') +
+    original.name.zh_hans + '之' + changed.name.zh_hans + ' · ' + line.label.zh_hans + '动';
 }
 
 form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = clearReading;
 byId('example').onclick = () => {
-  form.elements.upper.value = 3;
-  form.elements.lower.value = 8;
+  if (timed) {
+    date.value = '2025-01-16';
+    hour.value = '9';
+  } else {
+    form.elements.upper.value = 3;
+    form.elements.lower.value = 8;
+  }
   form.requestSubmit();
 };
 byId('copy').onclick = async () => {
@@ -111,7 +205,7 @@ try {
   for (const item of data.hexagrams) hexagrams.set(item.binary, item);
   for (const item of data.trigrams) trigrams.set(item.key, item);
   if (hexagrams.size !== 64 || trigrams.size !== 8) throw Error('Incomplete data');
-  form.querySelector('.primary').disabled = byId('example').disabled = false;
+  form.querySelector('.primary').disabled = byId('example').disabled = byId('now').disabled = false;
   if (hexagrams.size === 64) status.textContent = '';
 } catch {
   status.textContent = '卦辞加载失败，请刷新页面重试。';

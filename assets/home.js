@@ -12,7 +12,7 @@ const collection=[
   ['six-coins','六爻起卦','掷铜钱看卦辞，逐爻查纳甲、六亲和世应。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦'],
   ['bazi-calendar','八字排盘','查看四柱、五行与纳音，点读十神和藏干。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','从 78 张塔罗牌中抽牌，或查阅正逆位提示。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 tarot'],
-  ['plum-oracle','梅花易数','用两个数起卦，查看体用、互卦和动爻。','Plum Blossom','Explore hexagrams using a pair of numbers.','易经 数字 双数 占卜 本卦 变卦 周易 meihua'],
+  ['plum-oracle','梅花易数','按时间或双数起卦，对照十二时辰的卦象。','Plum Blossom','Compare hexagrams by time or cast with two numbers.','易经 数字 双数 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','按时间查看日月与行星的星座、度数和相位。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 astrology'],
   ['zhouyi','周易卦典','按卦象或经文查找六十四卦，点爻看变化。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易'],
   ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘'],
