@@ -21,7 +21,8 @@ const collection=[
   ['nine-stars','九宫飞星','对照流年与流月飞星，按节令查看九宫变化。','Nine Stars','Compare annual and monthly stars on a Lo Shu grid.','风水 玄空 洛书 九星 流年 流月 飞星盘 方位 八卦 九宫格 入中 flying stars'],
   ['mansions','二十八宿','查值日星宿，读四象七宿，试试辨星小测。','Lunar Mansions','Explore the 28 lunar mansions and test your recall.','星宿 值日 四象 青龙 白虎 朱雀 玄武 七曜 28宿 角木蛟 传统天文'],
   ['xiaoliuren','小六壬','用时间或三个数起课，逐步看六宫落点。','Xiao Liu Ren','Follow three counts through the six traditional palaces.','小六壬 占卜 掐指 三数起课 时间起课 大安 留连 速喜 赤口 小吉 空亡 六宫 xiaoliuren'],
-  ['solar-time','真太阳时','按经度校正北京时间，对照十二时辰与当地正午。','Solar Time','Compare Beijing time and apparent solar time by longitude.','平太阳时 日晷 八字 紫微斗数 经度 时差 均时差 时辰 出生时间 日中']
+  ['solar-time','真太阳时','按经度校正北京时间，对照十二时辰与当地正午。','Solar Time','Compare Beijing time and apparent solar time by longitude.','平太阳时 日晷 八字 紫微斗数 经度 时差 均时差 时辰 出生时间 日中'],
+  ['qimen','奇门遁甲','按时辰排飞盘，点读九宫的星、门、神与奇仪。','Qi Men Dun Jia','Explore the nine palaces of a flying Qi Men chart.','时家奇门 飞盘 拆补法 阴遁 阳遁 八门 九星 九神 值符 值使 旬首 排盘 qimen']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
