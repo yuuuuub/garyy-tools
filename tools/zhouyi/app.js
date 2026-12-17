@@ -1,4 +1,4 @@
-'use strict';
+import {compare} from './compare.js';
 const get = id => document.getElementById(id);
 const article = document.querySelector('article');
 const trigrams = new Map(book.trigrams.map(t => [t.key,t]));
@@ -25,6 +25,7 @@ function highlight(node,text) {
 }
 
 function readEntry(h,focus=false) {
+  compare(h,lang);
   current = h;
   article.hidden = false;
   get('number').textContent = '周易 · 第 '+h.number+' 卦';
