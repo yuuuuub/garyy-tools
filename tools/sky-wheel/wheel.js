@@ -18,6 +18,90 @@ let positions = [];
 let selected = null;
 let planetIndex = 0;
 
+const cities = {
+  北京:[39.904,116.407],上海:[31.230,121.474],广州:[23.129,113.264],深圳:[22.543,114.058],
+  杭州:[30.274,120.155],南京:[32.060,118.797],武汉:[30.593,114.305],成都:[30.573,104.067],
+  重庆:[29.563,106.552],西安:[34.341,108.94],昆明:[24.880,102.833],拉萨:[29.652,91.14],
+  乌鲁木齐:[43.825,87.617],哈尔滨:[45.804,126.643],香港:[22.319,114.17],台北:[25.033,121.565]
+};
+const city = byId('city'), lat = byId('lat'), lon = byId('lon');
+for (const name of Object.keys(cities)) city.add(new Option(name,name));
+city.onchange = () => {
+  const enabled = !!city.value;
+  for(const input of [lat,lon]) input.disabled = input.parentElement.hidden = !enabled;
+  if(city.value!=='custom') [lat.value,lon.value] = cities[city.value] || ['',''];
+  byId('locationNote').textContent = enabled ?
+    '城市坐标取市中心近似值，可改填。纬度限南北纬 66° 以内。海外地点也请填北京时间。' :
+    '选择地点可看上升点、天顶和十二宫。无需设备定位。';
+  if(form.checkValidity()) calculate();
+};
+lat.oninput = lon.oninput = () => { city.value='custom'; };
+
+let axes = null;
+let houseIndex = 0;
+const themes = ['自我与外在形象','财物与个人资源','沟通与短途出行','家庭与居所',
+  '创作与乐趣','日常与分工','伴侣与合作','共享资源与传承','远行与求学',
+  '事业与公众形象','朋友与群体','独处与休整'];
+
+// Astronomy Engine uses north, west, up as its horizontal vector basis.
+// A point on the ecliptic has horizontal vector X*cos(lambda) + Y*sin(lambda).
+function chartAxes(instant, latitude, longitude) {
+  const observer = new Astronomy.Observer(latitude,longitude,0);
+  const toEquator = Astronomy.Rotation_ECT_EQD(instant);
+  const toHorizon = Astronomy.Rotation_EQD_HOR(instant,observer);
+  function basis(x,y) {
+    const vector = new Astronomy.Vector(x,y,0,Astronomy.MakeTime(instant));
+    return Astronomy.RotateVector(toHorizon,Astronomy.RotateVector(toEquator,vector));
+  }
+  const X=basis(1,0), Y=basis(0,1);
+  function crossing(zero, side, positive) {
+    let a=Math.atan2(-X[zero],Y[zero]);
+    const component=X[side]*Math.cos(a)+Y[side]*Math.sin(a);
+    if((component>0)!==positive) a+=Math.PI;
+    return (a*180/Math.PI+360)%360;
+  }
+  return {asc:crossing('z','y',false), mc:crossing('y','z',true)};
+}
+
+function zodiac(longitude) {
+  const minutes=Math.floor(longitude*60);
+  return signs[Math.floor(minutes/1800)]+' '+Math.floor(minutes/60)%30+'°'+String(minutes%60).padStart(2,'0')+'′';
+}
+
+function renderHouses() {
+  const grid=byId('houseGrid'), angles=byId('angles');
+  grid.replaceChildren();
+  angles.replaceChildren();
+  byId('houseText').textContent='';
+  byId('houses').hidden=!axes;
+  if(!axes) return;
+  const {asc,mc}=axes;
+  for(const [title,value] of [['上升 ASC',asc],['天顶 MC',mc],['下降 DSC',(asc+180)%360],['天底 IC',(mc+180)%360]]){
+    const item=document.createElement('div');
+    const strong=document.createElement('strong');
+    strong.textContent=zodiac(value);
+    item.append(title,strong);
+    angles.append(item);
+  }
+  const start=Math.floor(asc/30);
+  function show(i){
+    houseIndex=i;
+    Array.from(grid.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+    const sign=(start+i)%12;
+    const occupants=positions.filter(p=>Math.floor(p.longitude/30)===sign).map(p=>p.name);
+    byId('houseText').textContent='第 '+(i+1)+' 宫 · '+themes[i]+'　'+(occupants.join('、')||'空宫');
+  }
+  for(let i=0;i<12;i++){
+    const button=document.createElement('button');
+    const name=document.createElement('b');
+    name.textContent=signs[(start+i)%12];
+    button.append(i+1+' 宫',name);
+    button.onclick=()=>show(i);
+    grid.append(button);
+  }
+  show(houseIndex);
+}
+
 function point(angle, radius) {
   const radians = angle * Math.PI / 180;
   return [500 - radius * Math.cos(radians), 500 + radius * Math.sin(radians)];
@@ -83,6 +167,19 @@ function draw(pairs) {
   for (const pair of pairs) {
     line(point(pair.a.longitude,296),point(pair.b.longitude,296),selected === null ? pale : accent,3);
   }
+  if (axes) {
+    context.save();
+    context.setLineDash([8,7]);
+    for (const [name,angle] of [['ASC',axes.asc],['MC',axes.mc]]) {
+      line(point(angle,296),point(angle+180,296),accent,3);
+      const at=point(angle,name==="MC" && separation(axes.asc,axes.mc)<26 ? 118 : 222);
+      circle(at,45,style.getPropertyValue('--sheet'),true);
+      context.fillStyle=accent;
+      context.font='bold 34px Georgia';
+      context.fillText(name,...at);
+    }
+    context.restore();
+  }
   const used = [];
   for (const body of positions) {
     let label = body.longitude;
@@ -127,17 +224,17 @@ function calculate() {
       const longitude = Astronomy.Ecliptic(vector).elon;
       return {index, name, longitude};
     });
+    axes=city.value ? chartAxes(instant,Number(lat.value),Number(lon.value)) : null;
+    renderHouses();
     const buttons = byId('bodies');
     buttons.replaceChildren();
     for (const body of positions) {
-      const minutes = Math.floor(body.longitude * 60);
-      const sign = signs[Math.floor(minutes / 1800)];
       const button = document.createElement('button');
       const name = document.createElement('span');
       const number = document.createElement('small');
       number.textContent = body.index + 1;
       name.append(number,body.name);
-      button.append(name,sign + ' ' + Math.floor(minutes / 60) % 30 + '°' + String(minutes % 60).padStart(2,'0') + '′');
+      button.append(name,zodiac(body.longitude));
       button.onclick = () => {
         selected = selected === body.index ? null : body.index;
         refresh();
