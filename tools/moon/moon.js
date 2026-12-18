@@ -10,6 +10,7 @@ const midnight = date => Date.parse(date+'T00:00:00+08:00');
 const phases = ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
 const quarters = ['朔','上弦','望','下弦'];
 let visibleMonth, selectedDate;
+const nights = new Map();
 
 // Project a lit sphere onto a disk. The terminator is an ellipse.
 function paint(canvas, fraction, waxing){
@@ -48,12 +49,11 @@ function paint(canvas, fraction, waxing){
   ctx.restore();
 }
 
-function phaseAt(ms,canvas){
+function phaseAt(ms){
   const time = new Date(ms);
   const angle = Astronomy.MoonPhase(time);
   const fraction = Astronomy.Illumination('Moon',time).phase_fraction;
-  paint(canvas,fraction,angle<180);
-  return {fraction,name:phases[Math.round(angle/45)%8]};
+  return {fraction,waxing:angle<180,name:phases[Math.round(angle/45)%8]};
 }
 
 function buildMonth(year,month){
@@ -63,6 +63,8 @@ function buildMonth(year,month){
   get('prev').disabled=year===1900 && month===0;
   get('next').disabled=year===2100 && month===11;
   grid.replaceChildren();
+  nights.clear();
+  const today=local(Date.now()).slice(0,10);
   for(const label of '一二三四五六日'){
     const span=document.createElement('span');
     span.textContent=label;
@@ -74,7 +76,10 @@ function buildMonth(year,month){
     const disk=document.createElement('canvas');
     disk.width=disk.height=96;
     disk.setAttribute('aria-hidden','true');
-    const phase=phaseAt(t+20*3600000,disk);
+    const phase=phaseAt(t+20*3600000);
+    nights.set(date,phase);
+    paint(disk,phase.fraction,phase.waxing);
+    if(date===today) button.setAttribute('aria-current','date');
     button.append(disk,String(Number(date.slice(-2))));
     button.dataset.date=date;
     button.setAttribute('aria-label',date+' '+phase.name);
@@ -90,7 +95,13 @@ function buildMonth(year,month){
     const name=document.createElement('b');
     name.textContent=quarters[q.quarter];
     button.append(name,rounded.slice(5,10).replace('-','/')+' '+rounded.slice(11,16));
-    button.onclick=()=>show(local(ms).slice(0,10),ms,button,q.quarter);
+    const date=local(ms).slice(0,10);
+    const cell=grid.querySelector('[data-date="'+date+'"]');
+    const marker=document.createElement('small');
+    marker.textContent=name.textContent;
+    cell.append(marker);
+    cell.setAttribute('aria-label',date+' '+name.textContent+' '+rounded.slice(11,16));
+    button.onclick=()=>show(date,ms,button,q.quarter);
     events.append(button);
   }
 }
@@ -103,9 +114,14 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
     buildMonth(Number(date.slice(0,4)),Number(date.slice(5,7))-1);
     visibleMonth=key;
   }
-  for(const b of grid.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.date===date));
+  for(const b of grid.querySelectorAll('button')){
+    const active=b.dataset.date===date;
+    b.setAttribute('aria-pressed',String(active));
+    b.tabIndex=active?0:-1;
+  }
   for(const b of events.children) b.setAttribute('aria-pressed',String(b===eventButton));
-  const phase=phaseAt(ms,document.querySelector('#night canvas'));
+  const phase=eventButton?phaseAt(ms):nights.get(date);
+  paint(document.querySelector('#night canvas'),phase.fraction,phase.waxing);
   const lastNew=Astronomy.SearchMoonPhase(0,new Date(ms),-32);
   const age=quarter===0?0:(ms-lastNew.date.getTime())/day;
   get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ');
@@ -115,6 +131,16 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   get('light').textContent='亮面比例 '+(phase.fraction*100).toFixed(1)+'%';
   get('age').textContent='月龄 '+age.toFixed(1)+' 天';
 }
+
+grid.onkeydown=event=>{
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[event.key];
+  if(!delta||event.altKey||event.ctrlKey||event.metaKey) return;
+  event.preventDefault();
+  const date=local(midnight(event.target.dataset.date)+delta*day).slice(0,10);
+  if(date<dateInput.min||date>dateInput.max) return;
+  show(date);
+  grid.querySelector('[aria-pressed=true]').focus();
+};
 
 function shift(delta){
   const [year,month,date]=selectedDate.split('-').map(Number);

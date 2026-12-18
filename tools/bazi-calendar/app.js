@@ -8,6 +8,44 @@ const feedback = document.querySelector('#feedback');
 const pillars = document.querySelector('.pillars');
 let result = '';
 
+// Fetch the calendar only when the visitor starts using either form.
+let library;
+let requestId = 0;
+const loading = document.querySelector('#loading');
+function loadCalendar() {
+  if (!library) {
+    library = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = '/assets/vendor/lunar-1.7.9.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => {
+        library = null;
+        script.remove();
+        resolve(false);
+      };
+      document.head.append(script);
+    });
+  }
+  return library;
+}
+
+async function withCalendar(action) {
+  const id = ++requestId;
+  if (!window.Solar) loading.textContent = '正在加载历法…';
+  const ready = await loadCalendar();
+  if (requestId !== id) return;
+  loading.textContent = ready ? '' : '历法加载失败，请检查网络后重试。';
+  if (ready) action();
+}
+
+for (const panel of document.forms) {
+  panel.addEventListener('focusin', loadCalendar, {once:true});
+  for (const type of ['input','reset']) panel.addEventListener(type, () => {
+    requestId++;
+    loading.textContent = '';
+  });
+}
+
 function calculate() {
   const [year, month, day] = dateField.value.split('-').map(Number);
   const [hour, minute] = timeField.value.split(':').map(Number);
@@ -38,12 +76,12 @@ function calculate() {
 form.oninput = () => reading.hidden = true;
 form.onsubmit = event => {
   event.preventDefault();
-  calculate();
+  withCalendar(calculate);
 };
 document.querySelector('#sample').onclick = () => {
   dateField.value = '2005-12-23';
   timeField.value = '08:37';
-  calculate();
+  withCalendar(calculate);
 };
 document.querySelector('#copy').onclick = async () => {
   try {

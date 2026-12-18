@@ -58,7 +58,9 @@ function searchPillars(pairs, sect) {
   return found.sort((a,b)=>a.date.localeCompare(b.date)||a.from-b.from);
 }
 
+let lastSearch;
 function clearMatches(){
+  if (!pairsInput.value) lastSearch=null;
   hits.replaceChildren();
   report.textContent='';
 }
@@ -66,12 +68,19 @@ reverse.oninput=()=>{
   clearMatches();
   reading.hidden=true;
 };
-reverse.onreset=clearMatches;
+reverse.onreset=()=>{
+  lastSearch=null;
+  clearMatches();
+};
 form.addEventListener('input',clearMatches);
 form.addEventListener('reset',()=>reverse.reset());
 document.querySelector('#sample').addEventListener('click',clearMatches);
 reverse.onsubmit=event=>{
   event.preventDefault();
+  withCalendar(runLookup);
+};
+
+function runLookup(){
   clearMatches();
   const value=pairsInput.value.replace(/[\s,，、·]+/g,'');
   if(value.length!==8){
@@ -85,7 +94,9 @@ reverse.onsubmit=event=>{
     return;
   }
   const sect=Number(rule.value);
-  const matches=searchPillars(pairs,sect);
+  const key=pairs.join(' ')+sect;
+  if(lastSearch?.key!==key) lastSearch={key,matches:searchPillars(pairs,sect)};
+  const {matches}=lastSearch;
   report.textContent=matches.length ? '找到 '+matches.length+' 个时段 · 点选一行，用起始分钟排盘核对。' :
     '此范围内未找到匹配时段。请检查四柱顺序或切换换日规则。';
   for(const {date,from,to} of matches){

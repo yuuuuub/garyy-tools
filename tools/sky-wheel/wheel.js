@@ -73,7 +73,7 @@ function renderHouses() {
   grid.replaceChildren();
   angles.replaceChildren();
   byId('houseText').textContent='';
-  byId('houses').hidden=!axes;
+  byId('houseLink').hidden=byId('houses').hidden=!axes;
   if(!axes) return;
   const {asc,mc}=axes;
   for(const [title,value] of [['上升 ASC',asc],['天顶 MC',mc],['下降 DSC',(asc+180)%360],['天底 IC',(mc+180)%360]]){
@@ -201,6 +201,7 @@ function refresh() {
   [...byId('bodies').children].forEach((button,index) => {
     button.setAttribute('aria-pressed', selected === index);
   });
+  byId('pairTitle').textContent=(selected===null?'':positions[selected].name+' · ')+'主要相位（'+pairs.length+'）';
   const list = byId('pairs');
   list.replaceChildren();
   if (!pairs.length) list.textContent = '当前范围内没有符合条件的主要相位。';
@@ -266,7 +267,7 @@ function shift(days) {
 }
 form.oninput = () => {
   byId('result').hidden = true;
-  byId('status').textContent = '时间已更改，点击绘制星盘更新。';
+  byId('status').textContent = '日期、时间或地点已更改，点击绘制星盘更新。';
   byId('before').disabled = dateField.value === dateField.min;
   byId('after').disabled = dateField.value === dateField.max;
 };

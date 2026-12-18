@@ -32,21 +32,35 @@ function select(n) {
     '从中宫顺飞 '+offset(n)+' 步 · '+route.join(' → ');
 }
 
+// Keep the same nine controls when the time changes.
+const cells = layout.map(() => {
+  const button = document.createElement('button');
+  button.append(document.createTextNode(''), document.createElement('strong'), document.createElement('small'));
+  button.onclick = () => select(Number(button.value));
+  grid.append(button);
+  return button;
+});
+grid.onkeydown = event => {
+  const index = cells.indexOf(event.target);
+  const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[event.key];
+  if (index<0 || !delta || event.altKey || event.metaKey || event.ctrlKey) return;
+  event.preventDefault();
+  if (Math.abs(delta)===1 && Math.floor(index/3)!==Math.floor((index+delta)/3)) return;
+  cells[index+delta]?.focus();
+};
+
 function draw() {
   get('rotate').textContent = north?'改为南在上':'改为北在上';
   get('legend').textContent = (north?'上北下南':'上南下北')+' · 大字为年星，小字为月星。点方位看详情。';
-  grid.replaceChildren();
-  for (const n of north ? layout.slice().reverse() : layout) {
-    const button = document.createElement('button');
+  cells.forEach((button,i)=>{
+    const n = layout[north ? 8-i : i];
     button.value = n;
-    const year = document.createElement('strong');
-    year.textContent = label(fly(yearStar,n));
-    const month = document.createElement('small');
-    month.textContent = '月 · '+label(fly(monthStar,n));
-    button.append(nameOf(n),year,month);
-    button.onclick = () => select(n);
-    grid.append(button);
-  }
+    const annual = label(fly(yearStar,n)), monthly = label(fly(monthStar,n));
+    button.firstChild.textContent = nameOf(n);
+    button.children[0].textContent = annual;
+    button.children[1].textContent = '月 · '+monthly;
+    button.setAttribute('aria-label',nameOf(n)+' 年星'+annual+' 月星'+monthly);
+  });
   select(selected);
 }
 
@@ -68,10 +82,13 @@ function calculate() {
   for (const [id,jie] of [['prev',previous],['next',next]]) {
     const stamp = jie.getSolar().toYmdHms();
     get(id).disabled = stamp.slice(0,10)<date.min || stamp.slice(0,10)>date.max;
+    get(id).title = jie.getName()+' · '+stamp;
+    get(id).textContent = (id==='prev'?'‹ ':'')+jie.getName()+(id==='next'?' ›':'');
+    get(id).setAttribute('aria-label',(id==='prev'?'上一节 ':'下一节 ')+jie.getName());
     get(id).onclick = () => jump(stamp);
   }
   get('period').textContent = lunar.getYearInGanZhiExact()+'年 · '+lunar.getMonthInGanZhiExact()+'月';
-  get('status').textContent = '本月始于'+current.getName()+' · '+current.getSolar().toYmdHms();
+  get('status').textContent = '本月始于'+current.getName()+' · '+current.getSolar().toYmdHms()+'，至'+next.getName()+'交节前。';
   draw();
   get('result').hidden = false;
 }

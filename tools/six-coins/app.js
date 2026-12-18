@@ -66,7 +66,10 @@ function showReading() {
 
 function refresh() {
   const complete = values.length === 6;
-  undo.disabled = !values.length;
+  reset.disabled = undo.disabled = !values.length;
+  Array.from(document.querySelector('#steps').children).forEach((step,i) => {
+    step.className = i >= values.length ? '' : [6,9].includes(values[i]) ? 'changing' : 'done';
+  });
   if (!complete) {
     reading.hidden = true;
     reading.replaceChildren();
@@ -88,7 +91,6 @@ function record(value, faces) {
   lines.append(row);
   values.push(value);
   historyFaces.push(faces);
-  refresh();
 }
 
 function toss() {
@@ -96,11 +98,12 @@ function toss() {
   record(6 + bits[0] + bits[1] + bits[2], Array.from(bits, bit => bit ? '正' : '反'));
 }
 
-cast.onclick = toss;
+cast.onclick = () => { toss(); refresh(); };
 finish.onclick = () => {
   while (values.length < 6) toss();
+  refresh();
 };
-for (const button of manual) button.onclick = () => record(Number(button.value));
+for (const button of manual) button.onclick = () => { record(Number(button.value)); refresh(); };
 const reset = document.querySelector('#reset');
 reset.disabled = true;
 undo.onclick = () => {
@@ -125,7 +128,6 @@ reset.onclick = () => {
 fetch('iching.json').then(response => response.json()).then(data => {
   for (const hexagram of data.hexagrams) hexagrams.set(hexagram.binary, hexagram);
   if (hexagrams.size !== 64) throw Error('Incomplete text');
-  reset.disabled = false;
   refresh();
 }).catch(() => {
   progress.textContent = '经文加载失败，请刷新重试。';

@@ -12,7 +12,9 @@ class YearCycle extends HTMLElement {
       <div class="variants">${names.map(n=>'<button type="button">'+n+'</button>').join('')}</div>
       <div class="graph">
         <div class="scale" aria-hidden="true"><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></div>
-        <div class="series"></div>
+        <div class="series" aria-hidden="true">
+          <div class="ages"><span>1 岁</span><span>25</span><span>50</span><span>75</span><span>100 岁</span></div>
+        </div>
       </div>
       <output aria-live="polite"></output>
       <div class="scrub"><button type="button" aria-label="上一年">−</button>
@@ -25,20 +27,24 @@ class YearCycle extends HTMLElement {
     const bar=this.querySelector('.series'),age=this.querySelector('input'),out=this.querySelector('output');
     const [prev,next]=this.querySelectorAll('.scrub button');
     const variants=this.querySelectorAll('.variants button');
+    const cache=[];
+    const ages=bar.querySelector('.ages');
     let yearData,chosen;
     function select(i){
       i=Math.max(0,Math.min(99,i));
       const {pair,first,last,high,low}=yearData[i];
       age.value=i+1;
+      age.setAttribute('aria-valuetext',(i+1)+' 岁，'+pair+'年');
       prev.disabled=i===0;next.disabled=i===99;
       bar.querySelector('.selected')?.classList.remove('selected');
       bar.children[i].classList.add('selected');
       out.textContent=`${i+1} 岁 · ${pair}年 · ${names[chosen]}　开 ${first}　高 ${high}　低 ${low}　收 ${last}`;
     }
     function draw(index){
+      if(chosen===index) return;
       chosen=index;
       variants.forEach((b,k)=>b.setAttribute('aria-pressed',index===k));
-      yearData=Array.from({length:100},(_,year)=>{
+      yearData=cache[index] ??= Array.from({length:100},(_,year)=>{
         const stem=(stems.indexOf(pillars[0])+year)%10;
         const pair=stems[stem]+branches[(branches.indexOf(pillars[1])+year)%12];
         const values=Array.from({length:12},(_,month)=>{
@@ -51,13 +57,17 @@ class YearCycle extends HTMLElement {
       bar.innerHTML=yearData.map(({first,last,high,low})=>
         `<i style="--l:${low*25}%;--h:${(high-low)*25}%;--b:${Math.min(first,last)*25}%;--r:${Math.abs(first-last)*25}%;color:${first<last?'#b84938':'#335875'}"></i>`
       ).join('');
+      bar.append(ages);
       select(Number(age.value)-1);
     }
     variants.forEach((b,k)=>b.onclick=()=>draw(k));
     age.oninput=()=>select(Number(age.value)-1);
     prev.onclick=()=>select(Number(age.value)-2);
     next.onclick=()=>select(Number(age.value));
-    bar.onclick=e=>select(Math.floor((e.clientX-bar.getBoundingClientRect().left)/bar.clientWidth*100));
+    bar.onclick=e=>{
+      const rect=bar.getBoundingClientRect();
+      select(Math.floor((e.clientX-rect.left)/rect.width*100));
+    };
     draw(Math.max(0,types.findIndex(chars=>chars.includes(pillars[4]))));
   }
 }

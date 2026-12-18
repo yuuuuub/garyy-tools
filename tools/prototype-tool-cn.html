@@ -25,7 +25,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Micr
 .panel .item{padding:7px 10px;margin:2px 6px;border-radius:6px;font-size:.8rem;cursor:pointer;transition:all .15s}
 .panel .item:hover{background:rgba(249,115,22,.1);color:var(--accent)}
 .panel .item.active{background:var(--accent);color:#fff}
-.center{flex:1;overflow:auto;display:flex;justify-content:center;padding:20px;background:var(--bg)}
+.center{box-sizing:border-box;flex:1;overflow:auto;display:flex;justify-content:center;padding:20px;background:var(--bg)}
 #canvas{width:414px;min-height:896px;background:#fff;border-radius:20px;box-shadow:0 8px 40px rgba(0,0,0,.3);position:relative;overflow:hidden}
 .right-panel{width:260px;background:var(--card);border-left:1px solid var(--border);overflow-y:auto;flex-shrink:0;padding:12px}
 .right-panel h3{font-size:.7rem;color:var(--text2);margin:0 0 8px;text-transform:uppercase;letter-spacing:1px}
@@ -45,6 +45,28 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Micr
 .overlay{position:absolute;background:rgba(0,0,0,.5);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 body{animation:fadeIn .3s ease-out}
+.preview{border:0;border-radius:14px;padding:10px;color:#222;background:#fff;max-width:94vw;box-sizing:border-box}
+.preview::backdrop{background:#101827bb}
+.preview>button{display:block;margin:0 auto 8px;padding:7px 12px;cursor:pointer}
+.preview>div{position:relative;width:414px;max-width:100%;height:min(76dvh,896px);overflow:auto;border:1px solid #ddd}
+.topbar{overflow-x:auto;white-space:nowrap}
+.topbar>*{flex-shrink:0}
+.el{touch-action:none}
+@media(max-width:930px){
+  .topbar,.sidebar,.pages,.canvas-wrap,.prop-panel{position:static;box-sizing:border-box;width:100%;height:auto}
+  body{overflow:auto;height:auto}
+  .sidebar,.panel{display:flex;gap:6px;overflow:auto;align-items:center;padding:5px;width:auto}
+  .sidebar>*,.panel>*,#screensList>*{flex:none;white-space:nowrap}
+  #screensList,#pagesList{display:flex;gap:6px;overflow:auto;white-space:nowrap}
+  .pages{padding:6px}
+  .pages h3,.sidebar h3{display:none}
+  .main{display:block;height:auto}
+  .right-panel{width:100%;box-sizing:border-box}
+  .center,.canvas-wrap{height:50dvh;padding:6px;justify-content:safe center}
+  #canvas,#artboard{flex-shrink:0}
+  .prop-panel:not(.open){display:none}
+  .prop-panel.open{height:auto}
+}
 </style>
 </head>
 <body>
@@ -93,73 +115,121 @@ function addScreen(){
   screens.push({id,name:'屏幕'+id,elements:[],hotspots:[]});
   switchScreen(id);
 }
-function switchScreen(id){currentScreenId=id;selId=null;renderScreens();render()}
-function deleteScreen(id){if(screens.length<=1)return;screens=screens.filter(s=>s.id!==id);if(currentScreenId===id)currentScreenId=screens[0].id;renderScreens();render()}
+function switchScreen(id){currentScreenId=id;selId=null;document.getElementById('propsContent').textContent='选择元素编辑属性';document.getElementById('interactionsContent').textContent='无交互';renderScreens();render()}
+function deleteScreen(id){if(screens.length<=1)return;screens=screens.filter(s=>s.id!==id);if(currentScreenId===id)currentScreenId=screens[0].id;switchScreen(currentScreenId)}
 function renderScreens(){
   document.getElementById('screensList').innerHTML=screens.map(s=>`<div class="item ${s.id===currentScreenId?'active':''}" onclick="switchScreen(${s.id})"><span>${s.name}</span> <span onclick="event.stopPropagation();deleteScreen(${s.id})" style="float:right;color:var(--red)">✕</span></div>`).join('');
 }
 
 function addOverlay(){
   cs().elements.push({id:++elCounter,type:'overlay',x:20,y:100,w:374,h:400,text:'弹窗内容',opacity:.5});
-  render();
+  selId=elCounter;render();showProps(selected());showInteractions(selected());
 }
 function addHotspot(){
   cs().hotspots.push({id:++elCounter,x:50,y:200,w:150,h:50,target:null,animation:'fade'});
-  render();
+  selId=elCounter;render();showProps(selected());showInteractions(selected());
 }
-function addState(name){alert('已添加 '+name+' 状态')}
-function addAnim(name){alert('已设置 '+name+' 动画效果')}
+const stateNames={default:'默认',hover:'悬停',active:'按下'};
+const effects={
+  fade:[{opacity:0},{}],
+  slide:[{transform:'translateX(45px)',opacity:0},{}],
+  scale:[{transform:'scale(.7)',opacity:0},{}],
+  bounce:[{transform:'translateY(-30px)'},{transform:'translateY(0)'},{transform:'translateY(-12px)'},{}]
+};
+function animateNode(node,name){
+  if(effects[name]&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    node.animate(effects[name],{duration:420,easing:'ease-out'});
+}
+function selected(){
+  const el=[...cs().elements,...cs().hotspots].find(item=>item.id===selId);
+  if(!el) document.getElementById('propsContent').textContent='请先添加或选择弹窗或热区';
+  return el;
+}
+function addState(name){
+  const el=selected();
+  if(!el)return;
+  if(name!=='default'){
+    el.states??={};
+    el.states[name]??={text:el.text??'🔗 热区',opacity:name==='hover'?.75:1};
+  }
+  showProps(el,name);
+}
+function addAnim(name){
+  const el=selected();
+  if(!el)return;
+  el.animation=name;
+  document.getElementById('anim').value=name;
+  animateNode(document.querySelector('#canvas [data-id="'+el.id+'"]'),name);
+}
+function applyState(node,el,state){
+  const values=el.states?.[state]||el;
+  node.firstElementChild.textContent=values.text??'🔗 热区';
+  if(el.type==='overlay')node.style.background='rgba(0,0,0,'+values.opacity+')';
+  else node.style.opacity=values.opacity??1;
+}
 
-function render(){
+function escapeText(value){
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+function render(page=cs(),canvas=document.getElementById('canvas')){
+  const editing=canvas.id==='canvas';
   canvas.innerHTML='';
-  cs().elements.forEach(el=>{
+  page.elements.forEach(el=>{
     const d=document.createElement('div');
     d.className='el'+(el.id===selId?' sel':'');
     d.style.cssText=`left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px`;
     if(el.type==='overlay'){
-      d.style.background=`rgba(0,0,0,${el.opacity||.5})`;
+      d.style.background=`rgba(0,0,0,${el.opacity??.5})`;
       d.style.borderRadius='12px';
-      d.innerHTML=`<div style="color:#fff;font-size:13px;padding:16px">${el.text}</div>`;
+      d.innerHTML=`<div style="color:#fff;font-size:13px;padding:16px">${escapeText(el.text)}</div>`;
     }else{
       d.style.background='#f0f0f0';
       d.style.borderRadius='8px';
       d.style.display='flex';
       d.style.alignItems='center';
       d.style.justifyContent='center';
-      d.innerHTML=el.text||'组件';
+      d.textContent=el.text||'组件';
     }
-    d.addEventListener('mousedown',e=>{e.stopPropagation();selId=el.id;render();showProps(el);showInteractions(el)});
-    makeDraggable(d,el);
+    if(editing) d.addEventListener('pointerdown',e=>{e.stopPropagation();selId=el.id;canvas.querySelector('.sel')?.classList.remove('sel');d.classList.add('sel');showProps(el);showInteractions(el)});
+    if(editing) makeDraggable(d,el);
+    d.dataset.id=el.id;
     canvas.appendChild(d);
   });
-  cs().hotspots.forEach(h=>{
+  page.hotspots.forEach(h=>{
     const d=document.createElement('div');
     d.style.cssText=`position:absolute;left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px;border:2px dashed var(--accent);background:rgba(249,115,22,.1);border-radius:4px;cursor:pointer;z-index:5`;
     d.innerHTML=`<span style="font-size:10px;color:var(--accent);padding:2px 4px">🔗 热区</span>`;
-    d.addEventListener('click',e=>{e.stopPropagation();selId=h.id;showProps(h);showInteractions(h)});
-    makeDraggable(d,h);
+    d.style.touchAction='none';
+    if(editing) d.addEventListener('click',e=>{e.stopPropagation();selId=h.id;showProps(h);showInteractions(h)});
+    d.dataset.id=h.id;
+    applyState(d,h,'default');
+    if(editing) makeDraggable(d,h);
     canvas.appendChild(d);
   });
 }
 
 function makeDraggable(d,el){
   let ox,oy,sx,sy;
-  d.addEventListener('mousedown',e=>{
+  d.addEventListener('pointerdown',e=>{
     ox=e.clientX;oy=e.clientY;sx=el.x;sy=el.y;
     const mv=e2=>{el.x=sx+(e2.clientX-ox);el.y=sy+(e2.clientY-oy);d.style.left=el.x+'px';d.style.top=el.y+'px'};
-    const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up)};
-    document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+    const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up)};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
   });
 }
 
-function showProps(el){
+function showProps(el,state='default'){
+  const values=el.states?.[state]||el;
+  applyState(document.querySelector('#canvas [data-id="'+el.id+'"]'),el,state);
   document.getElementById('propsContent').innerHTML=`
     <label>X</label><input type="number" value="${el.x}" onchange="upd(${el.id},'x',+this.value)">
     <label>Y</label><input type="number" value="${el.y}" onchange="upd(${el.id},'y',+this.value)">
     <label>宽</label><input type="number" value="${el.w}" onchange="upd(${el.id},'w',+this.value)">
     <label>高</label><input type="number" value="${el.h}" onchange="upd(${el.id},'h',+this.value)">
-    <label>内容</label><textarea onchange="upd(${el.id},'text',this.value)">${el.text||''}</textarea>
-    <label>透明度</label><input type="range" min="0" max="1" step="0.1" value="${el.opacity||1}" onchange="upd(${el.id},'opacity',+this.value)">
+    <label>编辑状态</label>
+    <select id="editState" onchange="addState(this.value)">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}" ${state===key?'selected':''}>${label}</option>`).join('')}</select>
+    <label>内容</label><textarea onchange="upd(${el.id},'text',this.value)">${escapeText(values.text??'🔗 热区')}</textarea>
+    <label>透明度</label><input type="range" min="0" max="1" step="0.1" value="${values.opacity??1}" onchange="upd(${el.id},'opacity',+this.value)">
     <button onclick="delEl(${el.id})" style="margin-top:8px;width:100%;padding:6px;background:var(--red);color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:.8rem">删除</button>
   `;
 }
@@ -168,18 +238,89 @@ function showInteractions(el){
     <label>触发方式</label>
     <select id="trigger"><option>点击</option><option>长按</option><option>滑动</option></select>
     <label>动画</label>
-    <select id="anim"><option>淡入</option><option>滑入</option><option>缩放</option><option>弹跳</option><option>无</option></select>
+    <select id="anim"><option value="fade">淡入</option><option value="slide">滑入</option><option value="scale">缩放</option><option value="bounce">弹跳</option><option value="none">无</option></select>
     <label>跳转到</label>
-    <select><option>当前屏幕</option>${screens.map(s=>`<option>${s.name}</option>`).join('')}</select>
-    <button style="margin-top:8px;width:100%;padding:6px;background:var(--accent);color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:.8rem" onclick="alert('交互已保存')">保存交互</button>
+    <select id="destination"><option value="">当前屏幕</option>${screens.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+    <button style="margin-top:8px;width:100%;padding:6px;background:var(--accent);color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:.8rem" id="saveInteraction">保存交互</button>
   `;
+  const destination=document.getElementById('destination');
+  destination.value=el.target||'';
+  const trigger=document.getElementById('trigger'),anim=document.getElementById('anim');
+  trigger.value=el.trigger||'点击';
+  anim.value=el.animation||'none';
+  const save=document.getElementById('saveInteraction');
+  save.onclick=()=>{
+    el.trigger=trigger.value;el.animation=anim.value;
+    el.target=Number(destination.value)||null;
+    save.textContent='已保存';
+  };
 }
-function upd(id,k,v){const el=cs().elements.find(e=>e.id===id)||cs().hotspots.find(e=>e.id===id);if(el){el[k]=v;render();showProps(el)}}
-function delEl(id){cs().elements=cs().elements.filter(e=>e.id!==id);cs().hotspots=cs().hotspots.filter(e=>e.id!==id);selId=null;render()}
+function upd(id,k,v){const el=cs().elements.find(e=>e.id===id)||cs().hotspots.find(e=>e.id===id);if(el){
+  const state=document.getElementById('editState').value;
+  const values=['text','opacity'].includes(k)&&state!=='default'?el.states[state]:el;
+  values[k]=v;
+  render();
+  showProps(el,state);
+}}
+function delEl(id){cs().elements=cs().elements.filter(e=>e.id!==id);cs().hotspots=cs().hotspots.filter(e=>e.id!==id);switchScreen(currentScreenId)}
 
 function playFlow(){
-  let html=`<!DOCTYPE html><html><head><style>body{margin:0;background:#111;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif}.phone{width:375px;height:812px;background:#fff;border-radius:20px;overflow:hidden;position:relative;box-shadow:0 0 60px rgba(0,0,0,.5)}</style></head><body><div class="phone" id="p"></div><script>const screens=${JSON.stringify(screens)};let ci=0;function render(){const s=screens[ci];document.getElementById('p').innerHTML=s.elements.map(el=>'<div style="position:absolute;left:'+el.x+'px;top:'+el.y+'px;width:'+el.w+'px;height:'+el.h+'px;background:'+(el.type==='overlay'?'rgba(0,0,0,'+el.opacity+')':'#f0f0f0')+';border-radius:12px;display:flex;align-items:center;justify-content:center;color:'+(el.type==='overlay'?'#fff':'#333')+'">'+el.text+'</div>').join('')+s.hotspots.map(h=>'<div onclick="ci='+(h.target||0)+';render()" style="position:absolute;left:'+h.x+'px;top:'+h.y+'px;width:'+h.w+'px;height:'+h.h+'px;border:2px dashed #f97316;background:rgba(249,115,22,.1);cursor:pointer;border-radius:4px"></div>').join('')}render()</script></body></html>`;
-  const w=window.open('');w.document.write(html);
+  const dialog=document.createElement('dialog');
+  dialog.className='preview';
+  const close=document.createElement('button');
+  close.textContent='关闭预览';
+  close.onclick=()=>dialog.close();
+  const frame=document.createElement('div');
+  dialog.append(close,frame);
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  function show(page,animation){
+    render(page,frame);
+    frame.scrollTop=0;
+    animateNode(frame,animation);
+    const items=[...page.elements,...page.hotspots];
+    Array.from(frame.children).forEach((node,i)=>{
+      node.classList.remove('sel');
+      node.querySelector('.del-btn')?.remove();
+      const target=screens.find(p=>p.id===items[i].target);
+      const item=items[i];
+      const activate=()=>target?show(target,item.animation):animateNode(node,item.animation);
+      node.style.cursor='pointer';
+      node.tabIndex=0;
+      node.setAttribute('role','button');
+      let origin,timer;
+      const clear=()=>{
+        clearTimeout(timer);
+        origin=null;
+        applyState(node,item,'default');
+      };
+      node.onpointerenter=()=>applyState(node,item,'hover');
+      node.onpointerleave=()=>{if(!origin)clear()};
+      node.onpointerdown=e=>{
+        node.setPointerCapture(e.pointerId);
+        origin=e;
+        applyState(node,item,'active');
+        if(item.trigger==='长按')timer=setTimeout(()=>{
+          clear();
+          if(node.isConnected)activate();
+        },550);
+      };
+      node.onpointercancel=clear;
+      node.onpointermove=e=>{
+        if(origin&&Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)>10)clearTimeout(timer);
+      };
+      node.onpointerup=e=>{
+        if(!origin)return;
+        const distance=Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY);
+        clear();
+        if(e.pointerType==='mouse'&&node.matches(':hover'))applyState(node,item,'hover');
+        if(item.trigger==='滑动'?distance>=32:item.trigger!=='长按'&&distance<10)activate();
+      };
+      node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate()}};
+    });
+  }
+  show(screens[0]);
+  dialog.showModal();
 }
 function exportFlow(){
   const blob=new Blob([JSON.stringify({screens},null,2)],{type:'application/json'});

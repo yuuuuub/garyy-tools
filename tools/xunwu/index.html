@@ -15,7 +15,14 @@
 <link rel="stylesheet" href="/assets/detail.css">
 <script src="/assets/kit.js"></script>
 <style>
-.form-group{margin:0 0 22px;min-width:0}
+.shortcuts{display:flex;gap:8px;align-items:center;grid-column:1/-1;margin-bottom:18px}
+.shortcuts button{padding:7px 14px;border:1px solid var(--line);border-radius:24px;font-size:14px}
+.shortcuts button:hover,.shortcuts button[aria-pressed=true]{color:var(--seal);border-color:currentColor}
+.bearing{display:flex;align-items:center;gap:18px;padding:16px;background:var(--solid);color:#fffefa;border-radius:10px;margin-bottom:18px}
+.bearing svg{width:76px;flex:none}
+.bearing strong{font:700 22px var(--song);display:block;margin-bottom:6px}
+.bearing small{font-size:13px}
+.form-group{margin:0 0 14px;min-width:0}
 .input-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
 #searchBtn{grid-column:1/-1}
 .result-section{scroll-margin:24px}
@@ -31,11 +38,11 @@
 <body>
 <div class="mast"></div>
 <main class="tool"><div class="intro"><img src="/assets/xunwu.svg" alt=""><div><h1>寻物神技</h1><p>选一个遗失时间，按传统民俗获取寻找线索。</p></div></div><form class="input-section panel"><div class="form-group">
-<label for="date">丢失日期：</label>
+<label for="date">丢失日期</label>
 <input type="date" id="date" required>
 </div>
 <div class="form-group">
-<label for="time">丢失时辰：</label>
+<label for="time">丢失时辰</label>
 <select id="time" required>
 <option value="">请选择时辰</option>
 <option value="0">子时 (23:00-01:00)</option>
@@ -52,10 +59,23 @@
 <option value="11">亥时 (21:00-23:00)</option>
 </select>
 </div>
+<div class="shortcuts" role="group" aria-label="快速填写时间">
+<button type="button" id="today">今天</button>
+<button type="button" id="yesterday">昨天</button>
+<button type="button" id="current">此刻</button>
+</div>
 <button id="searchBtn" class="primary">开始寻找</button>
 </form>
-<div id="result" class="result-section" style="display:none">
-<h2>寻找线索</h2><div class="result-card panel">
+<div id="result" class="result-section" tabindex="-1" aria-labelledby="result-title" hidden>
+<h2 id="result-title">寻找线索</h2><div class="result-card panel">
+<div class="bearing">
+<svg viewBox="-48 -48 96 96" aria-hidden="true">
+<circle r="32" fill="none" stroke="currentColor" opacity=".5"/>
+<g text-anchor="middle" fill="currentColor" font-size="12"><text y="-36">北</text><text y="46">南</text><text x="-41" y="4">西</text><text x="41" y="4">东</text></g>
+<g id="needle"><path d="M0 -29 7 0 0 29 -7 0Z" fill="#fffefa" opacity=".45"/><path d="M0 -29 7 0 -7 0Z" fill="#f6d293"/><circle r="3" fill="currentColor"/></g>
+</svg>
+<div><strong id="direction"></strong><small id="stamp"></small></div>
+</div>
 <div class="result-item"><h3>第一步：能否找回？</h3><div id="step1" class="result-content"></div></div>
 <div class="result-item"><h3>第二步：距离判断</h3><div id="step2" class="result-content"></div></div>
 <div class="result-item"><h3>第三步：寻找方向</h3><div id="step3" class="result-content"></div></div>
@@ -151,18 +171,47 @@ function handleSearch(){
 
 function displayResults(step1,step2,step3,step4,gan,zhi,jianXing,shiChenZhi){
   var resultSection=document.getElementById('result');
-  resultSection.style.display='block';
+  resultSection.hidden=false;
+  const angle=['正北','东北','正东','东南','正南','西南','正西','西北'].indexOf(step3.direction)*45;
+  document.getElementById('needle').setAttribute('transform','rotate('+angle+')');
+  document.getElementById('direction').textContent=step3.direction+' · '+step3.bagua+'卦';
+  document.getElementById('stamp').textContent=field.value+' · '+shiChenZhi+'时';
   var dateInfo=gan+zhi+'日';
   document.getElementById('step1').innerHTML='<p>日期：'+dateInfo+'，时辰：'+shiChenZhi+'时</p><p>'+step1.message+' <span class="status '+step1.status+'">'+(step1.canFind?'可寻找':'难找回')+'</span></p>';
   document.getElementById('step2').innerHTML='<p>简化建星：<strong>'+jianXing+'日</strong></p><p>'+step2.message+' <span class="status '+step2.status+'">'+step2.distance+'</span></p>';
   document.getElementById('step3').innerHTML='<p>'+step3.message+'</p><p>重点往<strong>'+step3.direction+'</strong>方向寻找</p>';
   document.getElementById('step4').innerHTML='<p>'+step4+'</p>';
-  resultSection.scrollIntoView({behavior:'smooth',block:'start'});
+  resultSection.focus({preventScroll:true});
+  resultSection.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
 }
 
-const field=document.getElementById('date'),now=new Date();
+const field=document.getElementById('date');
+const today=document.getElementById('today'),yesterday=document.getElementById('yesterday');
+function localDay(date){
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+function refreshDates(){
+  const date=new Date();
+  field.max=today.value=localDay(date);
+  date.setDate(date.getDate()-1);
+  yesterday.value=localDay(date);
+}
+function edited(){
+  document.getElementById('result').hidden=true;
+  for(const day of [today,yesterday]) day.setAttribute('aria-pressed',field.value===day.value);
+}
 field.min='1900-01-01';
-field.value=field.max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+field.onfocus=refreshDates;
+today.onclick=yesterday.onclick=event=>{
+  refreshDates();
+  field.value=event.currentTarget.value;
+  edited();
+};
+document.getElementById('current').onclick=()=>{
+  today.click();
+  document.getElementById('time').value=Math.floor((new Date().getHours()+1)/2)%12;
+};
+today.click();
 document.querySelector('form').onsubmit=e=>{e.preventDefault();handleSearch()};
-document.querySelector('form').oninput=()=>document.getElementById('result').style.display='none';
+document.querySelector('form').oninput=edited;
 </script></body></html>

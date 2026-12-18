@@ -54,7 +54,7 @@
                 <label style="margin-top:10px">年化波动率 (%)</label>
                 <input type="number" id="volatility" value="18" step="0.5">
                 <label style="margin-top:10px">模拟年限</label>
-                <input type="number" id="simYears" value="20" min="1" max="50">
+                <input type="number" id="simYears" required value="20" min="1" max="50">
             </div>
             <div class="card">
                 <h3>模拟设置</h3>
@@ -123,6 +123,7 @@
         }
 
         function runSimulation() {
+            if (!document.getElementById("simYears").reportValidity()) return;
             const initAmount = +document.getElementById('initAmount').value;
             const monthly = +document.getElementById('monthlyContrib').value;
             const annualReturn = +document.getElementById('expectedReturn').value / 100;
@@ -136,18 +137,18 @@
             const monthlyReturn = annualReturn / 12;
             const monthlyVol = annualVol / Math.sqrt(12);
             const months = years * 12;
-            const allPaths = [];
+            const plottedPaths = [];
             const finalValues = [];
 
             for (let s = 0; s < simCount; s++) {
-                const path = [initAmount];
+                const path = s < 200 ? [initAmount] : null;
                 let value = initAmount;
                 for (let m = 1; m <= months; m++) {
                     const ret = sampleReturn(monthlyReturn, monthlyVol, model);
                     value = value * (1 + ret) + monthly;
-                    path.push(value);
+                    if (path) path.push(value);
                 }
-                allPaths.push(path);
+                if (path) plottedPaths.push(path);
                 finalValues.push(value);
             }
 
@@ -192,7 +193,7 @@
                 </div>
             `;
 
-            drawPaths(allPaths, months, initAmount, target);
+            drawPaths(plottedPaths, months, initAmount, target);
             drawDistribution(finalValues, initAmount, target);
         }
 
@@ -207,10 +208,16 @@
             ctx.clearRect(0, 0, W, H);
 
             const pad = { l: 70, r: 20, t: 20, b: 40 };
-            const allVals = paths.flat();
-            const yMin = Math.min(...allVals) * 0.9;
-            const yMax = Math.max(...allVals) * 1.05;
-            const maxPaths = Math.min(paths.length, 200);
+            let low = init, high = init;
+            for (const path of paths) {
+                for (const value of path) {
+                    low = Math.min(low, value);
+                    high = Math.max(high, value);
+                }
+            }
+            const margin = Math.max(1, (high - low) * 0.05);
+            const yMin = low - margin, yMax = high + margin;
+            const maxPaths = paths.length;
 
             ctx.strokeStyle = '#e0e0e0'; ctx.lineWidth = 0.5;
             for (let i = 0; i <= 5; i++) {
@@ -261,8 +268,9 @@
 
             const pad = { l: 60, r: 20, t: 20, b: 45 };
             const bins = 50;
-            const min = values[0];
-            const max = values[values.length - 1];
+            const same = values[0] === values[values.length - 1];
+            const min = values[0] - (same ? 1 : 0);
+            const max = values[values.length - 1] + (same ? 1 : 0);
             const binWidth = (max - min) / bins;
             const histogram = Array(bins).fill(0);
             values.forEach(v => {

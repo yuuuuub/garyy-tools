@@ -7,6 +7,9 @@ let lang = 'zh_hans';
 let current;
 const rows = h => h.use_line ? [...h.lines,h.use_line] : h.lines;
 const texts = h => [h.name,h.judgment,h.tuan,h.image,...rows(h).flatMap(l=>[l.text,l.xiao_xiang])];
+const index = new Map(book.hexagrams.map(h=>[h,texts(h)]));
+const byBits = new Map(book.hexagrams.map(h=>[h.binary,h]));
+let results = [];
 for (const id of ['upper','lower']) {
   book.trigrams.forEach((t,i)=>get(id).add(new Option(t.name.zh_hans+' · '+names[i],t.key)));
 }
@@ -27,6 +30,9 @@ function highlight(node,text) {
 function readEntry(h,focus=false) {
   compare(h,lang);
   current = h;
+  const position = results.indexOf(h);
+  get('previous').disabled = position <= 0;
+  get('next').disabled = position === results.length-1;
   article.hidden = false;
   get('number').textContent = '周易 · 第 '+h.number+' 卦';
   article.querySelector('h2').textContent = h.name[lang]+'卦';
@@ -38,7 +44,7 @@ function readEntry(h,focus=false) {
     const button = document.createElement('button');
     if (bits[i]==='0') button.className='broken';
     bits[i] = bits[i]==='0'?'1':'0';
-    const target = book.hexagrams.find(x=>x.binary===bits.join(''));
+    const target = byBits.get(bits.join(''));
     button.title = line.label[lang]+'变为'+target.name[lang]+'卦';
     button.setAttribute('aria-label',button.title);
     button.onclick = ()=>{
@@ -70,6 +76,9 @@ function readEntry(h,focus=false) {
     if (a.hash==='#gua-'+h.number) a.setAttribute('aria-current','true');
     else a.removeAttribute('aria-current');
   }
+  const grid = get('matches');
+  const active = grid.querySelector('[aria-current]');
+  if (focus && active) grid.scrollTop = active.offsetTop - (grid.clientHeight-active.offsetHeight)/2;
   if(focus) {
     article.focus({preventScroll:true});
     article.scrollIntoView();
@@ -81,7 +90,8 @@ function filterBook(preferred) {
   const matches = book.hexagrams.filter(h=>
     ['upper','lower'].every(id=>!get(id).value || get(id).value===h.trigrams[id]) &&
     (!q || (/^\d+$/.test(q) ? h.number===Number(q) :
-      texts(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
+      index.get(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
+  results = matches;
   get('count').textContent = matches.length ? '共 '+matches.length+' 卦 · 选一卦读原文' : '没有匹配的卦，请更换关键词或重置筛选。';
   get('matches').replaceChildren();
   for(const h of matches){
@@ -98,9 +108,18 @@ function filterBook(preferred) {
   article.hidden = !matches.length;
   if(!matches.length) return;
   const h = matches.includes(preferred)?preferred:matches[0];
-  if(q && !texts(h).some(t=>t[lang].includes(q)) && texts(h).some(t=>t.zh_hant.includes(q)||t.zh_hans.includes(q))) toggleScript();
+  if(q && !index.get(h).some(t=>t[lang].includes(q)) && index.get(h).some(t=>t.zh_hant.includes(q)||t.zh_hans.includes(q))) toggleScript();
   readEntry(h);
 }
+
+function step(delta){
+  const target = results[results.indexOf(current)+delta];
+  if (!target) return;
+  if (location.hash !== '#gua-'+current.number) history.replaceState(null,'','#gua-'+current.number);
+  location.hash = 'gua-'+target.number;
+}
+get('previous').onclick = ()=>step(-1);
+get('next').onclick = ()=>step(1);
 
 function toggleScript(){
   lang = lang==='zh_hans'?'zh_hant':'zh_hans';
@@ -108,11 +127,13 @@ function toggleScript(){
 }
 get('script').onclick = ()=>{toggleScript();readEntry(current)};
 const form = document.querySelector('form');
-form.oninput = ()=>{
+form.oninput = event=>{
+  if (event?.isComposing) return;
   if(location.hash) history.replaceState(null,'',location.pathname);
   filterBook();
 };
-form.onreset = ()=>queueMicrotask(()=>form.oninput());
+get('q').oncompositionend = ()=>form.oninput();
+form.onreset = ()=>setTimeout(()=>form.oninput(),0);
 form.onsubmit = e=>{
   e.preventDefault();
   if(!article.hidden) readEntry(current,true);

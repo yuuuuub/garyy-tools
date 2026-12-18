@@ -526,117 +526,31 @@
     };
     
     // Interaction Module
-    const Interactions = {
-        // Initialize card interactions
-        initCardInteractions() {
-            const cards = document.querySelectorAll('.card-animate');
-            
-            cards.forEach((card, index) => {
-                // Add staggered animation delay
-                card.style.animationDelay = `${index * 0.1}s`;
-                
-                // Enhanced hover effects
-                card.addEventListener('mouseenter', function() {
-                    this.classList.add('shadow-lg');
-                }, { passive: true });
-                
-                card.addEventListener('mouseleave', function() {
-                    this.classList.remove('shadow-lg');
-                }, { passive: true });
-                
-                // Keyboard navigation support
-                card.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        this.click();
-                    }
-                });
-            });
-        },
-        
-        // Initialize lazy loading for images
-        initLazyLoading() {
-            const images = document.querySelectorAll('img.lazy-load');
-            
-            if ('IntersectionObserver' in window) {
-                const imageObserver = new IntersectionObserver((entries, observer) => {
-                    entries.forEach(entry => {
-                        if (entry.isIntersecting) {
-                            const img = entry.target;
-                            img.classList.add('loaded');
-                            observer.unobserve(img);
-                        }
-                    });
-                }, {
-                    rootMargin: '50px'
-                });
-                
-                images.forEach(img => imageObserver.observe(img));
-            } else {
-                // Fallback for browsers without IntersectionObserver
-                images.forEach(img => img.classList.add('loaded'));
+    // Draw each below-the-fold chart only when it approaches the viewport.
+    function initCharts() {
+        const charts = new Map([
+            ['planets-symbols', () => SVGChart.drawPlanetSymbols()],
+            ['zodiac-wheel', () => SVGChart.drawZodiacWheel()],
+            ['houses-chart', () => SVGChart.drawHousesChart()],
+            ['aspect-chart', () => SVGChart.drawAspectChart()]
+        ]);
+        const draw = id => {
+            charts.get(id)?.();
+            charts.delete(id);
+        };
+        const drawAll = () => Array.from(charts.keys()).forEach(draw);
+        if (!('IntersectionObserver' in window)) return drawAll();
+        const observer = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                observer.unobserve(entry.target);
+                draw(entry.target.id);
             }
-        },
-        
-        // Initialize smooth scroll for anchor links
-        initSmoothScroll() {
-            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-                anchor.addEventListener('click', function(e) {
-                    const href = this.getAttribute('href');
-                    if (href === '#' || href === '#!') return;
-                    
-                    const target = document.querySelector(href);
-                    if (target) {
-                        e.preventDefault();
-                        const headerOffset = 80;
-                        const elementPosition = target.getBoundingClientRect().top;
-                        const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-                        
-                        window.scrollTo({
-                            top: offsetPosition,
-                            behavior: 'smooth'
-                        });
-                    }
-                });
-            });
-        }
-    };
-    
-    // Performance Module
-    const Performance = {
-        // Preload critical resources
-        preloadResources() {
-            const criticalImages = [
-                'https://image.ixingpan.com/uploads/wp/image/2019/07/image23.png'
-            ];
-            
-            criticalImages.forEach(src => {
-                const link = document.createElement('link');
-                link.rel = 'preload';
-                link.as = 'image';
-                link.href = src;
-                document.head.appendChild(link);
-            });
-        },
-        
-        // Optimize scroll performance
-        optimizeScroll() {
-            let ticking = false;
-            
-            const updateOnScroll = () => {
-                // Scroll-based operations here
-                ticking = false;
-            };
-            
-            window.addEventListener('scroll', () => {
-                if (!ticking) {
-                    window.requestAnimationFrame(updateOnScroll);
-                    ticking = true;
-                }
-            }, { passive: true });
-        }
-    };
-    
+        }, {rootMargin: '600px'});
+        for (const id of charts.keys()) observer.observe(document.getElementById(id));
+        window.addEventListener('beforeprint', drawAll, {once:true});
+    }
+
     // Main initialization
     function init() {
         // Wait for DOM to be ready
@@ -648,32 +562,15 @@
     }
     
     function initialize() {
-        try {
-            // Draw SVG charts
-            SVGChart.drawPlanetSymbols();
-            SVGChart.drawZodiacWheel();
-            SVGChart.drawHousesChart();
-            SVGChart.drawAspectChart();
-            
-            // Initialize interactions
-            Interactions.initCardInteractions();
-            Interactions.initLazyLoading();
-            Interactions.initSmoothScroll();
-            
-            // Performance optimizations
-            Performance.optimizeScroll();
-            
-            // Log success
-        } catch (error) { }
+        initCharts();
     }
-    
+
     // Start initialization
     init();
     
     // Export for potential external use
     window.AstrologicalGuide = {
         SVGChart,
-        Interactions,
         utils
     };
 })();

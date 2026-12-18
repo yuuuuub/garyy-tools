@@ -32,11 +32,11 @@ border: 1px solid var(--border);
 border-radius: 8px}
 .info-item.solid { border-color: #ef4444; }
 .info-item.stripe { border-color: #3b82f6; }
-#table-container {background: #1a5c2e;
+#table-container {width:min(840px,100%);box-sizing:border-box;background: #1a5c2e;
 border-radius: 10px;
 padding: 20px;
 box-shadow: 0 4px 20px rgba(0,0,0,0.3)}
-canvas { display: block; cursor: crosshair; }
+canvas { display: block; width:100%; height:auto; touch-action:none; cursor: crosshair; }
 .controls {margin-top: 20px;
 display: flex;
 gap: 10px;
@@ -149,7 +149,13 @@ body,.container{animation:fadeIn .4s ease-out}
         let gameOver = false;
         let playerType = null;
         let ballsPocketed = { solid: [], stripe: [] };
+        let movingFrame = 0;
+        let pointer = null;
         function init() {
+            cancelAnimationFrame(movingFrame);
+            movingFrame = 0;
+            pointer = null;
+            powerFill.style.width = '0%';
             balls = [];
             pockets = [];
             gameOver = false;
@@ -270,32 +276,34 @@ body,.container{animation:fadeIn .4s ease-out}
                 (B < 255 ? B < 1 ? 0 : B : 255)
             ).toString(16).slice(1);
         }
-        canvas.addEventListener('mousedown', (e) => {
-            if (gameOver || isShooting) return;
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameOver || movingFrame || isShooting) return;
             const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
+            const x = (e.clientX - rect.left) * TABLE_W / rect.width;
+            const y = (e.clientY - rect.top) * TABLE_H / rect.height;
             const dist = Math.sqrt((x - cueBall.x) ** 2 + (y - cueBall.y) ** 2);
-            if (dist < BALL_R * 2) {
+            if (dist < Math.max(BALL_R * 2, 16 * TABLE_W / rect.width)) {
+                pointer = e.pointerId;
+                canvas.setPointerCapture(pointer);
                 isShooting = true;
                 aimStart = { x, y };
                 aimEnd = { x, y };
             }
         });
-        canvas.addEventListener('mousemove', (e) => {
-            if (!isShooting) return;
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isShooting || e.pointerId !== pointer) return;
             const rect = canvas.getBoundingClientRect();
-            aimEnd = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            aimEnd = { x: (e.clientX - rect.left) * TABLE_W / rect.width, y: (e.clientY - rect.top) * TABLE_H / rect.height };
             const dx = aimStart.x - aimEnd.x;
             const dy = aimStart.y - aimEnd.y;
             shootPower = Math.min(Math.sqrt(dx * dx + dy * dy) / 3, 20);
             powerFill.style.width = (shootPower / 20 * 100) + '%';
             draw();
         });
-        canvas.addEventListener('mouseup', (e) => {
-            if (!isShooting) return;
+        canvas.addEventListener('pointerup', (e) => {
+            if (!isShooting || e.pointerId !== pointer) return;
             const rect = canvas.getBoundingClientRect();
-            aimEnd = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            aimEnd = { x: (e.clientX - rect.left) * TABLE_W / rect.width, y: (e.clientY - rect.top) * TABLE_H / rect.height };
             const dx = aimStart.x - aimEnd.x;
             const dy = aimStart.y - aimEnd.y;
             if (Math.sqrt(dx * dx + dy * dy) > 10) {
@@ -313,7 +321,14 @@ body,.container{animation:fadeIn .4s ease-out}
             powerFill.style.width = '0%';
             gameLoop();
         });
+        canvas.addEventListener('lostpointercapture', e => {
+            if (e.pointerId !== pointer || !isShooting) return;
+            isShooting = false;
+            powerFill.style.width = '0%';
+            draw();
+        });
         function gameLoop() {
+            movingFrame = 0;
             let moving = false;
             balls.forEach(ball => {
                 ball.x += ball.vx;
@@ -336,7 +351,7 @@ body,.container{animation:fadeIn .4s ease-out}
             checkPockets();
             draw();
             if (moving) {
-                requestAnimationFrame(gameLoop);
+                movingFrame = requestAnimationFrame(gameLoop);
             } else {
                 if (cueBall.x < 0 || cueBall.x > TABLE_W || cueBall.y < 0 || cueBall.y > TABLE_H) {
                     resetCueBall();
@@ -415,7 +430,6 @@ body,.container{animation:fadeIn .4s ease-out}
             init();
         }
         init();
-}
     </script>
 <script src="../i18n.js" defer></script>
 <button onclick="window.scrollTo({top:0,behavior:'smooth'})" style="position:fixed;bottom:20px;right:80px;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;border:none;cursor:pointer;font-size:1.1rem;opacity:0;transition:opacity .3s;z-index:99;box-shadow:0 2px 10px rgba(0,0,0,.3)" id="btt" onmouseenter="this.style.opacity=1" onmouseleave="this.style.opacity=window.scrollY>300?.8:0">↑</button><script>window.addEventListener("scroll",function(){var b=document.getElementById("btt");if(b)b.style.opacity=window.scrollY>300?.8:0});</script>

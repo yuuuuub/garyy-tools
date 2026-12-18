@@ -8,7 +8,7 @@
 
     // 配置
     const CONFIG = {
-        searchDebounce: 300,
+        searchDebounce: 120,
         fontSizeSteps: [14, 16, 18, 20, 22],
         defaultFontSize: 2, // 索引，对应18px
         storageKeys: {
@@ -87,17 +87,19 @@
             }, CONFIG.searchDebounce));
 
             this.input?.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') this.close();
+                if (e.isComposing) return;
                 if (e.key === 'Enter') {
                     e.preventDefault();
+                    this.search(this.input.value);
                     const firstResult = this.results?.querySelector('a');
                     firstResult?.click();
                 }
             });
 
+            this.modal?.addEventListener('cancel', () => this.close());
             // 点击遮罩关闭
             this.modal?.addEventListener('click', (e) => {
-                if (e.target === this.modal) this.close();
+                if (e.target === this.modal || e.target.closest('a')) this.close();
             });
         },
 
@@ -110,7 +112,7 @@
                 const id = section.id;
                 const heading = section.querySelector('h2');
                 const title = heading?.textContent || '';
-                const content = section.textContent.substring(0, 500);
+                const content = Array.from(section.querySelectorAll('p,li')).filter(el => !el.closest('article[role=listitem]')).map(el => el.textContent.trim()).join(' ');
 
                 this.searchData.push({
                     id,
@@ -126,7 +128,7 @@
                 card.id ||= "entry-" + index;
                 const heading = card.querySelector('h3');
                 const title = heading?.textContent || '';
-                const content = card.textContent.substring(0, 200);
+                const content = card.querySelector('p')?.textContent.trim() || '';
 
                 this.searchData.push({
                     id: card.id,
@@ -139,8 +141,8 @@
 
         open() {
             if (this.modal) {
-                this.modal.classList.remove('hidden');
-                this.modal.classList.add('flex');
+                this.modal.showModal();
+                this.search('');
                 this.input?.focus();
                 document.body.style.overflow = 'hidden';
             }
@@ -148,8 +150,7 @@
 
         close() {
             if (this.modal) {
-                this.modal.classList.add('hidden');
-                this.modal.classList.remove('flex');
+                this.modal.close();
                 this.input.value = '';
                 this.results.innerHTML = '';
                 document.body.style.overflow = '';
@@ -174,21 +175,29 @@
                 return;
             }
 
+            const rank = item => item.title.toLowerCase().includes(lowerQuery) ? 0 : 1;
+            matches.sort((a,b) => rank(a)-rank(b));
+            this.results.scrollTop = 0;
             this.results.innerHTML = matches.map(item => `
                 <a href="#${item.id}" 
-                   class="block p-3 mb-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors search-result"
-                   onclick="window.SearchFeature?.close()">
+                   class="block p-3 mb-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors search-result">
                     <div class="font-medium text-white mb-1">${this.highlight(item.title, query)}</div>
-                    <div class="text-sm text-gray-400">${this.highlight(item.content.substring(0, 100), query)}...</div>
+                    <div class="text-sm text-gray-400">${this.preview(item.content, query)}</div>
                     <div class="text-xs text-indigo-400 mt-1">${item.type === 'section' ? '章节' : '内容'}</div>
                 </a>
             `).join('');
         },
 
+        preview(text, query) {
+            const start = Math.max(0, text.toLowerCase().indexOf(query.toLowerCase()) - 30);
+            return (start ? '…' : '') + this.highlight(text.slice(start,start+100), query) +
+                (start+100 < text.length ? '…' : '');
+        },
+
         highlight(text, query) {
             if (!query) return text;
             const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-            return text.replace(regex, '<mark class="bg-yellow-500 text-black">$1</mark>');
+            return text.replace(regex, '<mark class="bg-yellow-500 text-black">$&</mark>');
         }
     };
 
@@ -298,6 +307,15 @@
             const toggleBtn = document.getElementById('toc-toggle');
             const closeBtn = document.getElementById('toc-close');
 
+            document.addEventListener('keydown', e => {
+                if (this.isOpen && e.key === 'Escape') {
+                    this.close();
+                    toggleBtn.focus();
+                }
+            });
+            document.addEventListener('click', e => {
+                if (this.isOpen && !this.sidebar.contains(e.target) && !toggleBtn.contains(e.target)) this.close();
+            });
             this.buildTOC();
             this.setupScrollTracking();
 
@@ -307,7 +325,7 @@
             // 点击链接后关闭
             this.nav?.addEventListener('click', (e) => {
                 if (e.target.tagName === 'A') {
-                    setTimeout(() => this.close(), 300);
+                    this.close();
                 }
             });
         },
@@ -334,21 +352,19 @@
         },
 
         toggle() {
-            this.isOpen = !this.isOpen;
-            if (this.sidebar) {
-                if (this.isOpen) {
-                    this.sidebar.classList.remove('-translate-x-full');
-                } else {
-                    this.sidebar.classList.add('-translate-x-full');
-                }
-            }
+            if (this.isOpen) return this.close();
+            this.isOpen = true;
+            this.sidebar.inert = false;
+            this.sidebar.classList.remove('-translate-x-full');
+            document.getElementById('toc-toggle').setAttribute('aria-expanded', 'true');
+            document.getElementById('toc-close').focus();
         },
 
         close() {
             this.isOpen = false;
-            if (this.sidebar) {
-                this.sidebar.classList.add('-translate-x-full');
-            }
+            this.sidebar.inert = true;
+            this.sidebar.classList.add('-translate-x-full');
+            document.getElementById('toc-toggle').setAttribute('aria-expanded', 'false');
         },
 
         setupScrollTracking() {
@@ -459,6 +475,7 @@
             dialog.innerHTML = shareHTML;
             document.body.appendChild(dialog);
 
+            this.modal?.addEventListener('cancel', () => this.close());
             // 点击遮罩关闭
             dialog.addEventListener('click', (e) => {
                 if (e.target.id === 'share-dialog') {

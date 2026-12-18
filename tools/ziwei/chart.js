@@ -32,6 +32,8 @@ function draw(chart){
     add(center,'strong',fullName(p));
     add(center,'span','对宫 · '+fullName(at(6)));
     add(center,'span','三合 · '+at(4).name+'、'+at(8).name);
+    const jump=add(center,'a','查看星曜 ↓');
+    jump.href='#detail';
     detail.replaceChildren();
     add(detail,'h2',fullName(p)+' · '+stem(p)+(p.isBodyPalace?'（身宫）':''));
     const list=add(detail,'dl','');
@@ -54,6 +56,7 @@ function draw(chart){
     add(button,'small',stem(p)+(p.isBodyPalace?' · 身':''));
     add(button,'b',p.name);
     add(button,'span',p.majorStars.map(s=>s.name).join(' ')||'空宫');
+    button.setAttribute('aria-controls','detail');
     button.onclick=()=>select(i);
   }
   select(palaces.findIndex(p=>p.name==='命宫'));

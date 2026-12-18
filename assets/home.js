@@ -47,12 +47,34 @@ if(english){
 }
 el('lens').innerHTML=glyph('search');
 el('random').innerHTML=glyph('shuffle')+pick('随机打开','Random');
-el('random').onclick=()=>location.assign('/tools/'+collection[Math.floor(Math.random()*collection.length)][0]+'/');
+el('random').onclick=()=>{
+ const links=cards.querySelectorAll('a');
+ links[Math.floor(Math.random()*links.length)]?.click();
+};
 q.value=new URLSearchParams(location.search).get('q')||'';
 engine.value=q.value?'site':read('search_engine','site');
 if(!engine.value)engine.value='site';
 engine.onchange=()=>{write('search_engine',engine.value);render();q.focus()};
+const topics=el('topics');
+topics.setAttribute('aria-label',pick('工具分类','Categories'));
+const groups=[
+ [pick('全部','All'),null],
+ [pick('日用','Everyday'),['invoice-organizer','ai-tool-nav','qr-studio','photo-palette']],
+ [pick('卜筮','Oracles'),['xunwu','six-coins','tarot','plum-oracle','zhouyi','xiaoliuren']],
+ [pick('命理','Charts'),['lifepath-kline','bazi-calendar','ziwei','nine-stars','qimen']],
+ [pick('星历','Sky & calendar'),['astrological','sky-wheel','moon','hou','mansions','solar-time','almanac','eclipses']]
+];
+let topic=0;
+groups.forEach(([name],i)=>{
+ const button=document.createElement('button');
+ button.textContent=name;
+ button.onclick=()=>{topic=i;render()};
+ topics.append(button);
+});
+const matches=new Map(collection.map(([id,...words])=>[id,normalize(words.join(' ')+id)]));
+const nodes=new Map();
 function showTab(i){
+ topic=0;
  tab=i;q.value='';render();
 }
 tabs.forEach((button,i)=>button.onclick=()=>showTab(i));
@@ -64,33 +86,46 @@ modes.forEach((button,i)=>{
 function render(){
  const term=engine.value==='site'?normalize(q.value):'';
  const favs=savedList('favs'),recent=savedList('recent');
- const shown=collection.filter(([id,...words])=>(!tab||(tab===1?favs:recent).includes(id))&&normalize(words.join(' ')+id).includes(term));
+ const group=groups[topic][1];
+ topics.hidden=tab!==0;
+ Array.from(topics.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===topic));
+ const shown=collection.filter(([id])=>(!group||group.includes(id))&&(!tab||(tab===1?favs:recent).includes(id))&&matches.get(id).includes(term));
  if(tab===2)shown.sort((a,b)=>recent.indexOf(a[0])-recent.indexOf(b[0]));
  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
  modes.forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
  tr('heading',term?pick('搜索结果','Results'):pick(['精选工具','我的收藏','最近使用'][tab],['Selected tools','Favorites','Recent'][tab]));
  tr('count',String(shown.length).padStart(2,'0'));
  cards.className=mode;
- cards.replaceChildren();
+ const ordered=[];
  for(const [id,zh,desc,en,engDesc] of shown){
-  const article=document.createElement('article'),name=pick(zh,en),liked=favs.includes(id);
+  const name=pick(zh,en),liked=favs.includes(id);
+  let article=nodes.get(id);
+  if(!article){
+  article=document.createElement('article');
   article.className='card';
-  article.innerHTML='<a href="/tools/'+id+'/"><img src="/assets/'+id+'.svg" alt=""><h3>'+name+glyph('arrow')+'</h3><p>'+pick(desc,engDesc)+'</p></a><button aria-pressed="'+liked+'">'+glyph('heart')+'</button>';
+  article.innerHTML='<a href="/tools/'+id+'/"><img loading="lazy" decoding="async" width="89" height="89" src="/assets/'+id+'.svg" alt=""><h3>'+name+glyph('arrow')+'</h3><p>'+pick(desc,engDesc)+'</p></a><button aria-pressed="'+liked+'">'+glyph('heart')+'</button>';
   const b=article.querySelector('button');
-  label(b,(liked?pick('取消收藏','Unfavorite '):pick('收藏','Favorite '))+name);
+
   b.onclick=()=>{
    const arr=savedList('favs');
    write('favs',JSON.stringify(arr.includes(id)?arr.filter(x=>x!==id):[...arr,id]));
    render();(cards.querySelector('a[href="/tools/'+id+'/"] + button')||tabs[tab]).focus({preventScroll:true});
   };
-  cards.append(article);
+  nodes.set(id,article);
+  }
+  const button=article.querySelector('button');
+  button.setAttribute('aria-pressed',liked);
+  label(button,(liked?pick('取消收藏','Unfavorite '):pick('收藏','Favorite '))+name);
+  ordered.push(article);
  }
+ if(cards.childElementCount!==ordered.length||ordered.some((a,i)=>cards.children[i]!==a))cards.replaceChildren(...ordered);
+ el('random').disabled=!shown.length;
  empty.hidden=shown.length!==0;
  empty.querySelector('p').textContent=term?pick('没有匹配的工具，请换个关键词。','No matches. Try another keyword.'):tab===1?pick('点击工具右上角的爱心，即可在这里找到它。','Tap a heart to save a tool here.'):pick('打开过的工具会出现在这里。','Your recent tools will appear here.');
  empty.querySelector('button').textContent=pick('查看全部工具','View all tools');
  empty.querySelector('button').onclick=()=>showTab(0);
 }
-q.oninput=render;
+q.oninput=()=>{if(q.value.trim()&&engine.value==='site')topic=0;render()};
 el('find').onsubmit=e=>{
  e.preventDefault();
  if(engine.value==='site'){cards.querySelector('a')?.click();return}
@@ -101,7 +136,7 @@ document.addEventListener('keydown',e=>{
  if((e.key==='/'&&document.activeElement!==q)||((e.ctrlKey||e.metaKey)&&e.key==='k')){e.preventDefault();q.focus();q.select()}
  if(e.key==='Escape'){q.value='';q.blur();render()}
 });
-window.addEventListener('pageshow',render);
+window.addEventListener('pageshow',e=>{if(e.persisted)render()});
 window.addEventListener('storage',render);
 render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}),{once:true});

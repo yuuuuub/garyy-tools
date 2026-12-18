@@ -6,8 +6,10 @@ var THEME_KEY = 'garyy_theme';
 var SUPPORTED = ['zh-CN', 'en'];
 var DEFAULT = 'zh-CN';
 
+function getSaved(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function detectLang(){
-  var saved = localStorage.getItem(STORAGE_KEY);
+  var saved = getSaved(STORAGE_KEY);
   if (saved && SUPPORTED.indexOf(saved) >= 0) return saved;
   var nav = (navigator.language || navigator.userLanguage || '').toLowerCase();
   if (nav.indexOf('en') === 0) return 'en';
@@ -15,7 +17,7 @@ function detectLang(){
 }
 
 function detectTheme(){
-  var saved = localStorage.getItem(THEME_KEY);
+  var saved = getSaved(THEME_KEY);
   if (saved) return saved;
   return window.matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark';
 }
@@ -24,10 +26,10 @@ var currentLang = detectLang();
 
 function applyTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem(THEME_KEY, theme);
+  save(THEME_KEY, theme);
 }
 
-applyTheme(detectTheme());
+document.documentElement.setAttribute('data-theme',detectTheme());
 
 // 全局可访问性：恢复被各工具页 `outline:none` 移除的 focus 可见性
 // 仅在键盘 focus 时显示（:focus-visible），鼠标点击不显示，避免视觉污染
@@ -518,7 +520,7 @@ function startObserver(){
 function applyLang(lang){
   if (lang === currentLang) return;
   currentLang = lang;
-  localStorage.setItem(STORAGE_KEY, lang);
+  save(STORAGE_KEY, lang);
   document.documentElement.lang = lang;
   location.reload();
 }
@@ -536,84 +538,116 @@ window.garyyToast = function(msg, type){
   setTimeout(function(){t.style.opacity='0';setTimeout(function(){t.remove()},300);},2500);
 };
 
-function createToggle(){
-  var langBtn = document.getElementById('lang-toggle');
-  if (langBtn){
-    langBtn.innerHTML = currentLang === 'zh-CN' ? '🌐 EN' : '🌐 中';
-    langBtn.addEventListener('click', function(){
-      applyLang(currentLang === 'zh-CN' ? 'en' : 'zh-CN');
-    });
-    return;
-  }
-  var btn = document.createElement('div');
-  btn.id = 'garyy-lang-toggle';
-  btn.style.cssText = 'position:fixed;bottom:20px;left:20px;z-index:99999;background:var(--card, var(--bg-card, #1f2937));color:var(--text,#e5e7eb);border:1px solid var(--border,#374151);border-radius:20px;padding:6px 14px;font-size:.8rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.3);display:flex;align-items:center;gap:6px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;transition:all .2s';
-  btn.innerHTML = '<span style="font-size:1rem">🌐</span> <span id="garyy-lang-label">' + (currentLang === 'zh-CN' ? '中文' : 'EN') + '</span>';
-  btn.addEventListener('click', function(){
-    var newLang = currentLang === 'zh-CN' ? 'en' : 'zh-CN';
-    applyLang(newLang);
-  });
-  document.body.appendChild(btn);
-}
 
 document.documentElement.lang = currentLang;
-if (currentLang === 'en') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function(){
-      scanAndTranslate();
-      startObserver();
-    });
-  } else {
+function mountUtilities(){
+  if(currentLang==='en'){
     scanAndTranslate();
     startObserver();
   }
-}
-createToggle();
-
-if (location.pathname.indexOf('/tools/') === 0) {
-  var homeBtn = document.createElement('a');
-  homeBtn.href = '/index.html';
-  homeBtn.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99998;background:var(--bg-card,#1f2937);color:var(--text,#e5e7eb);border:1px solid var(--border,#374151);border-radius:20px;padding:6px 14px;font-size:.8rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.3);display:flex;align-items:center;gap:6px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;transition:all .2s;text-decoration:none';
-  homeBtn.innerHTML = '<span style="font-size:1rem">🏠</span> ' + (currentLang === 'en' ? 'Home' : '首页');
-  homeBtn.onmouseenter = function(){this.style.borderColor='#3b82f6';};
-  homeBtn.onmouseleave = function(){this.style.borderColor='#374151';};
-  document.body.appendChild(homeBtn);
-
-  var themeBtn = document.createElement('button');
-  var savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
-  themeBtn.id = 'garyy-theme-btn';
-  themeBtn.style.cssText = 'position:fixed;bottom:20px;right:' + (currentLang === 'en' ? '100px' : '90px') + ';z-index:99998;background:var(--card, var(--bg-card, #1f2937));color:var(--text,#e5e7eb);border:1px solid var(--border,#374151);border-radius:50%;width:36px;height:36px;font-size:1rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transition:all .2s;line-height:1';
-  themeBtn.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
-  themeBtn.onmouseenter = function(){this.style.borderColor='#3b82f6';};
-  themeBtn.onmouseleave = function(){this.style.borderColor='#374151';};
-  themeBtn.onclick = function(){
-    var cur = localStorage.getItem(THEME_KEY) || 'dark';
-    var next = cur === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    themeBtn.textContent = next === 'dark' ? '☀️' : '🌙';
-  };
-  document.body.appendChild(themeBtn);
-}
-
-// === 反馈评分组件 ===
-var feedbackHtml=document.createElement('div');
-feedbackHtml.id='garyy-feedback';
-feedbackHtml.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--card, var(--bg-card, #161b22));border:1px solid var(--border, #30363d);border-radius:12px;padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:99;box-shadow:0 4px 20px rgba(0,0,0,.3);font-size:.85rem;max-width:90vw;transition:opacity .3s';
-feedbackHtml.innerHTML='<span style="color:var(--text2, var(--text-secondary, #8b949e))">这个工具有用吗？</span><span id="garyy-fb-btns" style="display:flex;gap:6px"><button onclick="garyyFeedback(1)" style="background:none;border:1px solid var(--border, #30363d);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:.85rem">👍</button><button onclick="garyyFeedback(0)" style="background:none;border:1px solid var(--border, #30363d);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:.85rem">👎</button></span><button onclick="this.parentElement.style.display=\'none\'" style="background:none;border:none;color:var(--text2, var(--text-secondary, #8b949e));cursor:pointer;font-size:.8rem">✕</button>';
-document.body.appendChild(feedbackHtml);
-
-window.garyyFeedback=function(score){
+  var en=currentLang==='en';
+  var menu=document.createElement('details');
+  menu.id='garyy-utilities';
+  var style=document.createElement('style');
+  style.textContent=`
+  #garyy-utilities{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;z-index:99998;direction:ltr;text-align:left;margin:0;padding:0;border:0;background:none;font:14px/1.5 system-ui,sans-serif;color:#203e58}
+  #garyy-utilities summary,#garyy-utilities section{list-style:none;padding:0;border:1px solid #ced2cd;border-radius:12px;box-shadow:0 3px 14px #16293916;background:#fffefa;color:#203e58}
+  #garyy-utilities summary{display:grid;place-items:center;cursor:pointer;width:40px;height:40px;font:600 19px/1 system-ui}
+  #garyy-utilities summary::-webkit-details-marker{display:none}
+  #garyy-utilities section{position:absolute;bottom:48px;left:0;width:190px;max-height:calc(100dvh - 96px);overflow:auto;padding:6px;display:grid;gap:2px}
+  #garyy-utilities :is(a,button){font:inherit;cursor:pointer;min-height:40px;width:auto;display:flex;align-items:center;justify-content:center;box-shadow:none;background:none;color:inherit;text-decoration:none;padding:4px;border:none;border-radius:6px;margin:0}
+  #garyy-utilities :is(a,button):hover{background:#849bb526}
+  #garyy-utilities aside{display:flex;align-items:center;justify-content:space-evenly;padding:2px 0;border-top:1px solid #8885;font-size:13px}
+  #garyy-utilities aside button{min-width:36px}
+  html[data-theme=dark] #garyy-utilities :is(section,summary){background:#192b3a;color:#f3ecde;border-color:#506473}
+  @media(prefers-reduced-motion:reduce){html,body{scroll-behavior:auto!important}#btt{transition:none!important}}
+  @media(max-width:600px){input:not([type=range],[type=radio],[type=checkbox]),textarea,select{max-width:100%;font-size:16px}}
+  `;
+  style.textContent+=`    @media(max-width:760px){
+      .topbar,.toolbar,.main>.panel,.main>.right-panel,body:has(>.canvas-wrap) :is(.sidebar,.props,.canvas-wrap){box-sizing:border-box}
+      .scale-row>div,.code-area{min-width:0}
+      .scale-row{flex-wrap:wrap;gap:6px}
+      .scale-row>div:last-child{flex-basis:100%!important}
+      #compTable{overflow:auto}
+      div:has(>#btnVega){flex-wrap:wrap}
+      .container:has(>.main>.chart-wrap){flex-direction:column;height:auto}
+      .container:has(>.main>.chart-wrap)>.sidebar{width:100%;max-height:45vh;box-sizing:border-box}
+      body:has(.editor-container #editor){padding:0!important}
+      .cmd-grid,.grid-2,.grid-3,.grid-4,.grid-5,.grid-6,.harmony-grid,.scene-card{grid-template-columns:minmax(0,1fr)}
+      .grid-4,.grid-6{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .cmd-card,.grid-2>*,.grid-3>*,.grid-4>*,.stat-box,.input-wrap input,.editor-container,#editor,.search-box,.tab-btn,.card input,.card textarea{min-width:0}
+      .cmd-card code,.stat-box,.api-path,.scale-preview-text,.card .num{overflow-wrap:anywhere}
+      .input-wrap,.api-item,.btn-group,.tabs,.topbar,.stat-row,.bins,.scene-card>div{flex-wrap:wrap}
+      .topbar,.toolbar{max-width:100%;overflow-x:auto}
+      .toolbar button{flex-shrink:0}
+      .api-item .btn-outline{width:auto!important}
+      .card:has(>table),.report-preview,.card:has(.stat-box),.scale-preview-text{max-width:100%;overflow-x:auto}
+      .report-preview{min-width:0}
+      textarea,input:not([type=checkbox],[type=radio]){box-sizing:border-box}
+      .bg-orb{display:none}
+      .wheel-container{zoom:min(1,calc((100vw - 40px) / 380px))}
+      body:has(.canvas-wrap>.canvas),body:has(.main>.right-panel){height:auto;overflow:auto}
+      .main:has(>.right-panel){display:grid;height:auto;grid-template-columns:minmax(0,1fr)}
+      .main:has(>.right-panel)>*{width:100%;min-width:0;overflow:auto;min-height:260px}
+      .main:has(>.right-panel)>:is(.panel,.right-panel){min-height:0;max-height:28vh}
+      .topbar:has(+.main>.right-panel){height:auto;padding-block:8px}
+      body:has(>.canvas-wrap) :is(.sidebar,.props,.canvas-wrap){position:static;width:100%;height:30vh;overflow:auto;justify-content:flex-start}
+      body:has(>.canvas-wrap){padding-top:56px;overflow:auto;height:auto}
+      body:has(>.canvas-wrap) .canvas-wrap{height:55vh}
+      .scene-card,.card>.grid-2,.grid-2:has(.report-preview){grid-template-columns:minmax(0,1fr)!important}
+    }
+`;
+  document.head.appendChild(style);
+  var toolsLabel=en?'Tool menu':'工具菜单';
+  menu.innerHTML='<summary title="'+toolsLabel+'" aria-label="'+toolsLabel+'">···</summary><section><a href="/">'+(en?'Gary’s Tools · Home':'返回工具箱')+'</a></section>';
+  var panel=menu.querySelector('section');
+  function action(parent,text,click){
+    var b=document.createElement('button');
+    b.type='button';
+    b.textContent=text;
+    b.onclick=click;
+    parent.appendChild(b);
+    return b;
+  }
+  var lang=document.getElementById('lang-toggle');
+  function swap(){applyLang(en?'zh-CN':'en')}
+  if(lang){
+    lang.textContent=en?'中文':'English';
+    lang.addEventListener('click',swap);
+  }else action(panel,en?'中文':'English',swap).id='garyy-lang-toggle';
+  var theme=action(panel,'',function(){
+    applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+    themeLabel();
+  });
+  theme.id='garyy-theme-btn';
+  function themeLabel(){
+    theme.textContent=document.documentElement.dataset.theme==='dark'?(en?'Light mode':'浅色模式'):(en?'Dark mode':'深色模式');
+  }
+  themeLabel();
+  function feedback(){
+    try{return JSON.parse(getSaved('garyy_feedback')||'{}')||{}}catch(e){return {}}
+  }
   var path=location.pathname.replace('/tools/','').replace('/','');
-  var data=JSON.parse(localStorage.getItem('garyy_feedback')||'{}');
-  data[path]={score:score,time:Date.now()};
-  localStorage.setItem('garyy_feedback',JSON.stringify(data));
-  document.getElementById('garyy-fb-btns').innerHTML='<span style="color:var(--green)">谢谢反馈！</span>';
-  setTimeout(function(){var el=document.getElementById('garyy-feedback');if(el)el.style.display='none'},2000);
-};
-
-// 检查是否已反馈过
-var fbPath=location.pathname.replace('/tools/','').replace('/','');
-var fbData=JSON.parse(localStorage.getItem('garyy_feedback')||'{}');
-if(fbData[fbPath]){var el=document.getElementById('garyy-feedback');if(el)el.style.display='none'}
-
+  if(!feedback()[path]){
+    var box=document.createElement('aside');
+    box.id='garyy-feedback';
+    box.textContent=en?'Helpful?':'有帮助吗？';
+    panel.appendChild(box);
+    window.garyyFeedback=function(score){
+      var data=feedback();
+      data[path]={score:score,time:Date.now()};
+      save('garyy_feedback',JSON.stringify(data));
+      box.textContent=en?'Thank you!':'谢谢反馈！';
+    };
+    action(box,en?'Yes':'有',function(){window.garyyFeedback(1)});
+    action(box,en?'No':'无',function(){window.garyyFeedback(0)});
+  }
+  document.body.appendChild(menu);
+  document.addEventListener('click',function(e){if(menu.open&&!menu.contains(e.target))menu.open=false});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}
+  });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountUtilities,{once:true});
+else mountUtilities();
 })();

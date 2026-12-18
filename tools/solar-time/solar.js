@@ -45,10 +45,15 @@ function calculate(){
   const angle=(solar.getUTCHours()+solar.getUTCMinutes()/60+solar.getUTCSeconds()/3600)*15+180;
   get('dial').style.setProperty('--angle',angle+'deg');
   get('dial').querySelector('b').textContent=branch(solar);
-  get('notice').textContent=day===get('date').value?'已按所选经度换算。':'校正后已跨日，请核对日期。';
+  const difference=+solar-input;
+  const comparison=difference===0?'与北京时间相同':'比北京时间'+(difference<0?'慢 ':'快 ')+duration(Math.abs(difference)).replace('+','');
+  const crossed=day!==get('date').value;
+  get('notice').classList.toggle('crossed',crossed);
+  get('notice').textContent=comparison+(crossed?'，已跨日，请核对日期。':'。');
   get('result').hidden=false;
 }
 function clear() {
+  if (get('result').hidden) return;
   get('result').hidden=true;
   get('notice').textContent='';
   document.querySelectorAll('#result dd,#hero small,#hero h2,#transfer,#dial b').forEach(el=>el.textContent='');
@@ -64,7 +69,11 @@ Array.from(branches).forEach((name,i)=>{
 form.oninput=clear;
 form.onreset=clear;
 form.onsubmit=event=>{event.preventDefault();calculate()};
-get('city').onchange=()=>{get('lon').value=get('city').value;clear()};
+get('city').onchange=()=>{
+  get('lon').value=get('city').value;
+  if(form.checkValidity()) calculate();
+  else clear();
+};
 get('lon').oninput=()=>get('city').value='';
 get('now').onclick=()=>{
   const local=stamp(Date.now()+8*hour);

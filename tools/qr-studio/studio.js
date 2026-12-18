@@ -11,10 +11,22 @@ let currentCode;
 
 qrcode.stringToBytes = content => Array.from(new TextEncoder().encode(content));
 
+const capacity = document.querySelector('#capacity');
+const placeholder = document.querySelector('#placeholder');
+preview.setAttribute('aria-label', pick('二维码预览', 'QR code preview'));
+let timer;
 function renderCode() {
+  clearTimeout(timer);
   currentCode = null;
   const text = input.value;
-  if (!text.trim()) {
+  const bytes = new TextEncoder().encode(text).length;
+  // Maximum byte-mode capacity of a version 40 QR symbol.
+  const limit = level.value === 'H' ? 1273 : 2331;
+  capacity.textContent = bytes + ' / ' + limit + pick(' 字节', ' bytes');
+  capacity.classList.toggle('over', bytes > limit);
+  if (bytes > limit) {
+    status.textContent = pick('内容过长，请减少 ', 'Reduce content by ') + (bytes-limit) + pick(' 字节。', ' bytes.');
+  } else if (!text.trim()) {
     status.textContent = pick('请输入文字或网址。', 'Enter text or a URL.');
   } else {
     try {
@@ -41,10 +53,20 @@ function renderCode() {
       status.textContent = pick('内容太长，请缩短文字或选用标准容错。', 'Shorten the text or choose standard correction.');
     }
   }
+  placeholder.hidden = !!currentCode;
+  placeholder.textContent = currentCode ? '' : status.textContent;
   png.disabled = svg.disabled = preview.hidden = !currentCode;
 }
 
-input.addEventListener('input', renderCode);
+input.addEventListener('input', () => {
+  clearTimeout(timer);
+  if (input.value.length < 100) return renderCode();
+  currentCode = null;
+  png.disabled = svg.disabled = preview.hidden = true;
+  placeholder.hidden = false;
+  placeholder.textContent = status.textContent = pick('生成中…', 'Generating…');
+  timer = setTimeout(renderCode, 160);
+});
 level.addEventListener('change', renderCode);
 png.onclick = () => preview.toBlob(blob => {
   if (blob) downloadFile('garyy-qr.png', blob);

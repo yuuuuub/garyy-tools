@@ -10,6 +10,7 @@ const label=r=>names[r.type][r.kind]
 for(let y=1901;y<=2099;y++) year.add(new Option(y+'年',y))
 year.value=stamp(Date.now()).slice(0,4)
 let events=[]
+const years=new Map()
 
 function collect(type,search,next,start,end){
   // Begin before the boundary so the search cannot skip an eclipse already in progress.
@@ -24,10 +25,16 @@ function render(keep){
   const start=Date.UTC(y,0,1)-offset(),end=Date.UTC(y+1,0,1)-offset()
   get('prev').disabled=y===1901
   get('next').disabled=y===2099
-  events=[]
-  collect('solar',a.SearchGlobalSolarEclipse,a.NextGlobalSolarEclipse,start,end)
-  collect('lunar',a.SearchLunarEclipse,a.NextLunarEclipse,start,end)
-  events.sort((a,b)=>a.ms-b.ms)
+  if(years.has(start)){
+    events=years.get(start)
+  }else{
+    events=[]
+    collect('solar',a.SearchGlobalSolarEclipse,a.NextGlobalSolarEclipse,start,end)
+    collect('lunar',a.SearchLunarEclipse,a.NextLunarEclipse,start,end)
+    events.sort((a,b)=>a.ms-b.ms)
+    if(years.size>=8) years.delete(years.keys().next().value)
+    years.set(start,events)
+  }
   const solar=events.filter(r=>r.type==='solar').length
   get('count').textContent=`全球 · 日食 ${solar} 次，月食 ${events.length-solar} 次。点选查看详情。`
   list.replaceChildren()
@@ -82,6 +89,10 @@ function select(i){
     ${r.type==='solar'?locationNote(r.data):phases(r)}`
 }
 year.onchange=()=>render()
+get('thisYear').onclick=()=>{
+  year.value=stamp(Date.now()).slice(0,4)
+  render()
+}
 zone.onchange=()=>{
   const keep=Number(get('event').dataset.peak)
   year.value=stamp(keep).slice(0,4)
@@ -105,7 +116,12 @@ city.onchange=()=>{
   get('coords').hidden=city.value!=='custom'
   localView()
 }
-lat.oninput=lon.oninput=localView
+let pendingView
+lat.oninput=lon.oninput=()=>{
+  clearTimeout(pendingView)
+  view.textContent='正在更新观测条件…'
+  pendingView=setTimeout(localView,160)
+}
 
 function moonHeight(ms,observer){
   const time=new Date(ms)
@@ -113,6 +129,7 @@ function moonHeight(ms,observer){
   return Astronomy.Horizon(time,observer,eq.ra,eq.dec,'normal').altitude
 }
 function localView(){
+  clearTimeout(pendingView)
   const custom=city.value==='custom'
   if(custom&&(!lat.validity.valid||!lon.validity.valid)){
     view.textContent='请填写纬度（−90 至 90）与经度（−180 至 180）。'
@@ -124,7 +141,10 @@ function localView(){
   const tz=zone.value==='8'?'北京时间':'UTC'
   let rows,title
   if(solar){
-    const e=Astronomy.SearchLocalSolarEclipse(new Date(current.ms-86400000),observer)
+    if(current.local?.north!==north||current.local.east!==east){
+      current.local={north,east,eclipse:Astronomy.SearchLocalSolarEclipse(new Date(current.ms-86400000),observer)}
+    }
+    const e=current.local.eclipse
     // The search may return the next eclipse visible here, even years later.
     if(Math.abs(+e.peak.time.date-current.ms)>86400000){
       view.textContent='本次日食在此地预计不可见。可切换城市或选择其他食象。'

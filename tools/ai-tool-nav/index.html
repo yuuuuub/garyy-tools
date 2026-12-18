@@ -34,7 +34,7 @@
   <main class="main">
   <div class="category-tabs" id="categoryTabs"></div>
   <div class="stats-bar">
-    <div class="stats-count" id="statsCount">共显示 <strong>0</strong> 个工具</div>
+    <div class="stats-count" id="statsCount" role="status">共显示 <strong>0</strong> 个工具</div>
     <div class="sort-group">
       <button class="sort-btn active" onclick="setSort('heat')" data-sort="heat">推荐</button>
       <button class="sort-btn" onclick="setSort('name')" data-sort="name">名称</button>
@@ -46,6 +46,7 @@
     <span class="empty-icon">🔍</span>
     <h2>没有找到匹配的工具</h2>
     <p>尝试其他关键词或切换分类</p>
+    <button class="btn-fav" onclick="resetFilters()">查看全部工具</button>
   </div>
 </main>
 
@@ -157,33 +158,29 @@ function getFavorites() {
 function saveFavorites(favs) {
   try { localStorage.setItem('ai_tool_nav_favs', JSON.stringify(favs)); } catch {}
 }
-function isFavorite(id) { return getFavorites().includes(id); }
+let favorites = new Set(getFavorites());
+window.addEventListener('storage', event => {
+  if (!event.key || event.key === 'ai_tool_nav_favs') {
+    favorites = new Set(getFavorites());
+    render();
+  }
+});
 function toggleFavorite(id) {
-  const favs = getFavorites();
-  const idx = favs.indexOf(id);
-  if (idx > -1) favs.splice(idx, 1);
-  else favs.push(id);
-  saveFavorites(favs);
+  if (favorites.has(id)) favorites.delete(id);
+  else favorites.add(id);
+  saveFavorites([...favorites]);
   render();
 }
-function getFilteredTools(category=currentCategory) {
-  let filtered = [...toolsData];
-  if (category !== "全部") {
-    filtered = filtered.filter(t => t.cat === category);
-  }
-  if (currentSearch) {
-    const q = currentSearch.toLowerCase();
-    filtered = filtered.filter(t =>
-      t.name.toLowerCase().includes(q) ||
-      t.desc.toLowerCase().includes(q) ||
-      t.tags.some(tag => tag.toLowerCase().includes(q)) ||
-      t.cat.toLowerCase().includes(q)
-    );
-  }
-  if (showFavoritesOnly) {
-    const favs = getFavorites();
-    filtered = filtered.filter(t => favs.includes(t.id));
-  }
+const searchIndex = toolsData.map(t => [t.name, t.desc, t.cat, ...t.tags].join(' ').toLowerCase());
+function getFilteredTools() {
+  const words = currentSearch.toLowerCase().split(/\s+/);
+  const matches = toolsData.filter((tool, i) =>
+    (!showFavoritesOnly || favorites.has(tool.id)) &&
+    words.every(word => searchIndex[i].includes(word)));
+  const counts = {'全部':matches.length};
+  for (const tool of matches) counts[tool.cat] = (counts[tool.cat] || 0) + 1;
+  renderCategories(counts);
+  const filtered = currentCategory === '全部' ? matches : matches.filter(t => t.cat === currentCategory);
   if (currentSort === "heat") {
     filtered.sort((a, b) => b.heat - a.heat);
   } else if (currentSort === "name") {
@@ -194,7 +191,13 @@ function getFilteredTools(category=currentCategory) {
   }
   return filtered;
 }
+function resetFilters() {
+  currentCategory = '全部';
+  showFavoritesOnly = false;
+  document.getElementById('searchClear').click();
+}
 function render() {
+  const focusedId = document.activeElement.closest('.tool-card')?.dataset.id;
   const tools = getFilteredTools();
   const grid = document.getElementById('toolGrid');
   const empty = document.getElementById('emptyState');
@@ -206,7 +209,7 @@ function render() {
   } else {
     empty.style.display = 'none';
     grid.innerHTML = tools.map(t => {
-      const f = isFavorite(t.id);
+      const f = favorites.has(t.id);
       const priceLabel = t.price === 'free' ? '免费' : t.price === 'paid' ? '付费' : '部分免费';
       const priceClass = 'badge badge-' + t.price;
       return `
@@ -226,7 +229,7 @@ function render() {
           </div>
           <div class="card-actions">
             <a href="${t.url}" target="_blank" rel="noopener" class="btn-visit">访问官网 ↗</a>
-            <button aria-label="${f ? '取消收藏' : '收藏'}${escapeHtml(t.name)}" class="btn-fav-card ${f ? 'favorited' : ''}" onclick="toggleFavorite(${t.id})" title="${f ? '取消收藏' : '添加收藏'}">
+            <button aria-label="${f ? '取消收藏' : '收藏'}${escapeHtml(t.name)}" aria-pressed="${f}" class="btn-fav-card ${f ? 'favorited' : ''}" onclick="toggleFavorite(${t.id})" title="${f ? '取消收藏' : '添加收藏'}">
               ${f ? '★' : '☆'}
             </button>
           </div>
@@ -234,14 +237,15 @@ function render() {
       `;
     }).join('');
   }
-  const favCount = getFavorites().length;
+  const favCount = favorites.size;
   document.getElementById('favCount').textContent = '(' + favCount + ')';
   const btnFav = document.getElementById('btnFavorites');
   if (showFavoritesOnly) btnFav.classList.add('active');
   else btnFav.classList.remove('active');
   if (favCount > 0) btnFav.classList.add('has-favs');
   else btnFav.classList.remove('has-favs');
-  renderCategories();
+  btnFav.setAttribute('aria-pressed', showFavoritesOnly);
+  if (focusedId) (grid.querySelector('[data-id="' + focusedId + '"] button') || btnFav).focus({preventScroll:true});
 }
 function escapeHtml(str) {
   const div = document.createElement('div');
@@ -249,19 +253,17 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 const categories = ["全部", "对话聊天", "编程开发", "图像生成", "视频生成", "音频音乐", "写作助手", "办公效率", "搜索研究", "Agent平台"];
-function renderCategories() {
-  const container = document.getElementById('categoryTabs');
-
-  container.innerHTML = categories.map(cat => {
-    const count = getFilteredTools(cat).length;
-    return `
-      <button class="category-tab ${currentCategory === cat ? 'active' : ''}"
-        onclick="setCategory('${cat}')">
-        ${cat}
-        <span class="cat-count">${count}</span>
-      </button>
-    `;
-  }).join('');
+const categoryTabs = document.getElementById('categoryTabs');
+categoryTabs.innerHTML = categories.map(cat =>
+  `<button class="category-tab" onclick="setCategory('${cat}')">${cat} <span class="cat-count"></span></button>`
+).join('');
+function renderCategories(counts) {
+  categories.forEach((cat, i) => {
+    const button = categoryTabs.children[i];
+    button.classList.toggle('active', currentCategory === cat);
+    button.setAttribute('aria-pressed', currentCategory === cat);
+    button.firstElementChild.textContent = counts[cat] || 0;
+  });
 }
 function setCategory(cat) {
   currentCategory = cat;
@@ -275,8 +277,9 @@ function setSearch(val) {
   render();
 }
 document.getElementById('searchInput').addEventListener('input', function(e) {
-  setSearch(e.target.value);
+  if (!e.isComposing) setSearch(e.target.value);
 });
+document.getElementById('searchInput').addEventListener('compositionend', e => setSearch(e.target.value));
 document.getElementById('searchClear').addEventListener('click', function() {
   document.getElementById('searchInput').value = '';
   setSearch('');

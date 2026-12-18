@@ -46,10 +46,10 @@ function jump(stamp) {
   get('time').value=stamp.slice(11);
   render();
 }
-function bind(button,stamp,active){
+function bind(button,stamp){
   button.disabled=!supported(stamp);
   button.onclick=()=>jump(stamp);
-  button.setAttribute('aria-pressed',String(active));
+  button.title=stamp.replace('T',' ');
 }
 function label(button,text){
   const small=document.createElement('small');
@@ -72,30 +72,38 @@ function render(){
       button.append(t.name);
       label(button,t.start.slice(5,10).replace('-','/'));
       get('terms').append(button);
+      bind(button,t.start);
       t.button=button;
     }
   }
   const n=terms.findIndex(t=>t.start>stamp)-1;
   const term=terms[n];
-  for(const t of terms) if(t.button) bind(t.button,t.start,t===term);
+  for(const t of terms) if(t.button) t.button.setAttribute('aria-pressed',t===term);
   get('prev').disabled=n===0 ? y===1901 : !supported(terms[n-1].start);
   get('prev').onclick=()=>jump(n===0?termAt(y-1,23).start:terms[n-1].start);
   get('next').disabled=!supported(terms[n+1].start);
   get('next').onclick=()=>jump(terms[n+1].start);
-  const signs=labels.map((_,i)=>{
+  const signs=term.signs??=labels.map((_,i)=>{
     const p=Tyme.Phenology.fromIndex(term.year,term.index*3+i);
     return {name:p.getName(),start:i===0?term.start:stampOf(p)};
   });
   const j=stamp>=signs[2].start?2:stamp>=signs[1].start?1:0;
-  get('signs').replaceChildren();
+  const buttons=get('signs');
   signs.forEach((s,i)=>{
-    const button=document.createElement('button');
+    const button=buttons.children[i]||document.createElement('button');
+    if(!button.parentNode) buttons.append(button);
+    button.replaceChildren();
     label(button,labels[i]);
     button.append(s.name);
     label(button,s.start.slice(5,10).replace('-','/')+' '+s.start.slice(11,16));
-    bind(button,s.start,i===j);
-    get('signs').append(button);
+    bind(button,s.start);
+    button.setAttribute('aria-pressed',i===j);
   });
+  const next=signs[j+1]||terms[n+1];
+  const start=Date.parse(signs[j].start+'+08:00');
+  const end=Date.parse(next.start+'+08:00');
+  get('elapsed').value=(Date.parse(stamp+'+08:00')-start)/(end-start);
+  get('upcoming').textContent=(j===2?'下一气':'下一候')+' · '+next.name+' · '+next.start.slice(5,16).replace('T',' ');
   const season=seasons[Math.floor((term.index+21)%24/6)];
   get('dial').style.setProperty('--angle',(angle(term.index)+j*5)+'deg');
   get('dial').querySelector('b').textContent=term.name;

@@ -34,13 +34,16 @@ const Motion = (() => {
     if (retro && from<end) result.push([from,end]);
     return result;
   }
-  let cached;
+  const years = new Map();
   function annual(year, planets) {
-    if (cached && cached.year===year) return cached;
+    const id = year + ':' + planets.map(([key])=>key).join(',');
+    if (years.has(id)) return years.get(id);
     const start=yearStart(year), end=yearStart(year+1);
     const rows=planets.map(([key,name])=>({key,name,ranges:intervals(key,start,end)}));
-    cached={year,start,end,rows};
-    return cached;
+    if (years.size >= 8) years.delete(years.keys().next().value);
+    const data={year,start,end,rows};
+    years.set(id,data);
+    return data;
   }
   return {speed,annual,local};
 })();

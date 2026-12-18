@@ -44,6 +44,28 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Micr
 .prop-panel input:focus{outline:none;border-color:var(--accent)}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 body{animation:fadeIn .3s ease-out}
+.preview{border:0;border-radius:14px;padding:10px;color:#222;background:#fff;max-width:94vw;box-sizing:border-box}
+.preview::backdrop{background:#101827bb}
+.preview>button{display:block;margin:0 auto 8px;padding:7px 12px;cursor:pointer}
+.preview>div{position:relative;width:375px;max-width:100%;height:min(76dvh,812px);overflow:auto;border:1px solid #ddd}
+.topbar{overflow-x:auto;white-space:nowrap}
+.topbar>*{flex-shrink:0}
+.el{touch-action:none}
+@media(max-width:930px){
+  .topbar,.sidebar,.pages,.canvas-wrap,.prop-panel{position:static;box-sizing:border-box;width:100%;height:auto}
+  body{overflow:auto;height:auto}
+  .sidebar,.panel{display:flex;gap:6px;overflow:auto;align-items:center;padding:5px;width:auto}
+  .sidebar>*,.panel>*,#screensList>*{flex:none;white-space:nowrap}
+  #screensList,#pagesList{display:flex;gap:6px;overflow:auto;white-space:nowrap}
+  .pages{padding:6px}
+  .pages h3,.sidebar h3{display:none}
+  .main{display:block;height:auto}
+  .right-panel{width:100%;box-sizing:border-box}
+  .center,.canvas-wrap{height:50dvh;padding:6px;justify-content:safe center}
+  #canvas,#artboard{flex-shrink:0}
+  .prop-panel:not(.open){display:none}
+  .prop-panel.open{height:auto}
+}
 </style>
 </head>
 <body>
@@ -90,7 +112,7 @@ function addPage(){
   pages.push({id,name:'页面'+id,elements:[]});
   switchPage(id);
 }
-function switchPage(id){currentPageId=id;selectedId=null;renderPages();render()}
+function switchPage(id){currentPageId=id;selectedId=null;document.getElementById('propContent').replaceChildren();renderPages();render()}
 function deletePage(id){if(pages.length<=1)return;pages=pages.filter(p=>p.id!==id);if(currentPageId===id)currentPageId=pages[0].id;renderPages();render()}
 function renderPages(){
   document.getElementById('pagesList').innerHTML=pages.map(p=>`<div class="page-item ${p.id===currentPageId?'active':''}" onclick="switchPage(${p.id})"><span>${p.name}</span><span class="del" onclick="event.stopPropagation();deletePage(${p.id})">✕</span></div>`).join('');
@@ -107,39 +129,44 @@ function addEl(type,x,y){
   render();
 }
 
-function render(){
+function escapeText(value){
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+function render(page=currentPage(),artboard=document.getElementById('artboard')){
+  const editing=artboard.id==='artboard';
   artboard.innerHTML='';
-  currentPage().elements.forEach(el=>{
+  page.elements.forEach(el=>{
     const d=document.createElement('div');
     d.className='el'+(el.id===selectedId?' sel':'');
     d.style.cssText=`left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px`;
+    const text=escapeText(el.text);
     let inner='';
-    if(el.type==='text')inner=`<div style="padding:4px;font-size:14px;color:${el.color||'#333'}">${(el.text||'文本').replace(/\n/g,'<br>')}</div>`;
-    else if(el.type==='rect')inner=`<div style="width:100%;height:100%;background:${el.color||'#e5e7eb'};border-radius:8px;display:flex;align-items:center;justify-content:center;color:#666">${el.text||''}</div>`;
-    else if(el.type==='btn')inner=`<div style="width:100%;height:100%;background:${el.color||'#8b5cf6'};color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600">${el.text||'按钮'}</div>`;
+    if(el.type==='text')inner=`<div style="padding:4px;font-size:14px;color:${el.color||'#333'}">${(text||'文本').replace(/\n/g,'<br>')}</div>`;
+    else if(el.type==='rect')inner=`<div style="width:100%;height:100%;background:${el.color||'#e5e7eb'};border-radius:8px;display:flex;align-items:center;justify-content:center;color:#666">${text}</div>`;
+    else if(el.type==='btn')inner=`<div style="width:100%;height:100%;background:${el.color||'#8b5cf6'};color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600">${text||'按钮'}</div>`;
     else if(el.type==='img')inner=`<div style="width:100%;height:100%;background:#e5e7eb;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#999;font-size:20px">🖼</div>`;
-    else if(el.type==='input')inner=`<div style="width:100%;height:100%;background:#fff;border:1px solid #d1d5db;border-radius:6px;padding:8px;color:#333;font-size:13px;display:flex;align-items:center">${el.text||'请输入...'}</div>`;
-    else if(el.type==='nav')inner=`<div style="width:100%;height:100%;background:#1f2937;color:#fff;display:flex;align-items:center;padding:0 16px;font-weight:600">${el.text||'导航栏'}</div>`;
-    else if(el.type==='list')inner=`<div style="width:100%;height:100%;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">${(el.text||'').split('\n').map(t=>`<div style="padding:10px 16px;border-bottom:1px solid #e5e7eb;font-size:13px">${t}</div>`).join('')}</div>`;
+    else if(el.type==='input')inner=`<div style="width:100%;height:100%;background:#fff;border:1px solid #d1d5db;border-radius:6px;padding:8px;color:#333;font-size:13px;display:flex;align-items:center">${text||'请输入...'}</div>`;
+    else if(el.type==='nav')inner=`<div style="width:100%;height:100%;background:#1f2937;color:#fff;display:flex;align-items:center;padding:0 16px;font-weight:600">${text||'导航栏'}</div>`;
+    else if(el.type==='list')inner=`<div style="width:100%;height:100%;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">${(text||'').split('\n').map(t=>`<div style="padding:10px 16px;border-bottom:1px solid #e5e7eb;font-size:13px">${t}</div>`).join('')}</div>`;
     else if(el.type==='switch')inner=`<div style="width:50px;height:28px;background:${el.color||'#22c55e'};border-radius:14px;position:relative;cursor:pointer"><div style="width:24px;height:24px;background:#fff;border-radius:50%;position:absolute;top:2px;left:24px;box-shadow:0 1px 3px rgba(0,0,0,.2)"></div></div>`;
     else if(el.type==='avatar')inner=`<div style="width:100%;height:100%;background:#e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px">👤</div>`;
-    else if(el.type==='card')inner=`<div style="width:100%;height:100%;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)">${el.text||'卡片内容'}</div>`;
+    else if(el.type==='card')inner=`<div style="width:100%;height:100%;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)">${text||'卡片内容'}</div>`;
     else if(el.type==='tab')inner=`<div style="width:100%;height:100%;background:#fff;border-top:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-around;font-size:12px;color:#666"><span>首页</span><span>发现</span><span>消息</span><span>我的</span></div>`;
     d.innerHTML=`<span class="del-btn" onclick="event.stopPropagation();deleteEl(${el.id})">✕</span>`+inner;
-    d.addEventListener('mousedown',e=>{if(e.target.classList.contains('del-btn'))return;e.stopPropagation();selectedId=el.id;render();updateProps(el)});
-    makeDraggable(d,el);
+    if(editing) d.addEventListener('pointerdown',e=>{if(e.target.classList.contains('del-btn'))return;e.stopPropagation();selectedId=el.id;artboard.querySelector('.sel')?.classList.remove('sel');d.classList.add('sel');updateProps(el)});
+    if(editing) makeDraggable(d,el);
     artboard.appendChild(d);
   });
 }
 
 function makeDraggable(d,el){
   let ox,oy,sx,sy;
-  d.addEventListener('mousedown',e=>{
+  d.addEventListener('pointerdown',e=>{
     if(e.target.classList.contains('del-btn'))return;
     ox=e.clientX;oy=e.clientY;sx=el.x;sy=el.y;
     const onMove=e2=>{el.x=sx+(e2.clientX-ox);el.y=sy+(e2.clientY-oy);d.style.left=el.x+'px';d.style.top=el.y+'px'};
-    const onUp=()=>{document.removeEventListener('mousemove',onMove);document.removeEventListener('mouseup',onUp)};
-    document.addEventListener('mousemove',onMove);document.addEventListener('mouseup',onUp);
+    const onUp=()=>{document.removeEventListener('pointermove',onMove);document.removeEventListener('pointerup',onUp);document.removeEventListener('pointercancel',onUp)};
+    document.addEventListener('pointermove',onMove);document.addEventListener('pointerup',onUp);document.addEventListener('pointercancel',onUp);
   });
 }
 
@@ -149,29 +176,60 @@ function updateProps(el){
     <div><label>Y</label><input type="number" value="${el.y}" onchange="setProp(${el.id},'y',+this.value)"></div>
     <div><label>宽</label><input type="number" value="${el.w}" onchange="setProp(${el.id},'w',+this.value)"></div>
     <div><label>高</label><input type="number" value="${el.h}" onchange="setProp(${el.id},'h',+this.value)"></div>
-    <div><label>文字</label><input type="text" value="${el.text||''}" onchange="setProp(${el.id},'text',this.value)" style="width:120px"></div>
+    <div><label>文字</label><input type="text" value="${escapeText(el.text||'')}" onchange="setProp(${el.id},'text',this.value)" style="width:120px"></div>
     <div><label>颜色</label><input type="color" value="${el.color||'#e5e7eb'}" onchange="setProp(${el.id},'color',this.value)"></div>
     <div><label>链接到</label><select onchange="setProp(${el.id},'link',this.value?+this.value:null)" style="padding:5px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:.8rem"><option value="">无</option>${pages.map(p=>`<option value="${p.id}" ${el.link===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
   `;
 }
 function setProp(id,k,v){const el=currentPage().elements.find(e=>e.id===id);if(el){el[k]=v;render();updateProps(el)}}
 function deleteEl(id){currentPage().elements=currentPage().elements.filter(e=>e.id!==id);selectedId=null;render();document.getElementById('propContent').innerHTML=''}
+function addLink(){
+  if(!selectedId)return alert('请先选择一个组件');
+  document.getElementById('propPanel').classList.add('open');
+  document.querySelector('#propContent select').focus();
+}
 function toggleProps(){document.getElementById('propPanel').classList.toggle('open')}
 
 document.querySelectorAll('.item[draggable]').forEach(c=>{
+  c.onclick=()=>addEl(c.dataset.type,8,artboard.parentElement.scrollTop+12+currentPage().elements.length%8*52);
   c.addEventListener('dragstart',e=>e.dataTransfer.setData('type',c.dataset.type));
 });
 artboard.addEventListener('dragover',e=>e.preventDefault());
 artboard.addEventListener('drop',e=>{
   e.preventDefault();
   const type=e.dataTransfer.getData('type');
-  if(type){const r=artboard.getBoundingClientRect();addEl(type,e.clientX-r.left,e.clientY+r.scrollTop-r.top)}
+  if(type){const r=artboard.getBoundingClientRect();addEl(type,e.clientX-r.left,e.clientY-r.top)}
 });
 
 function previewMode(){
-  const w=window.open('');w.document.write(`<!DOCTYPE html><html><head><style>body{margin:0;display:flex;justify-content:center;background:#111}iframe{border:none;width:375px;height:812px;border-radius:16px;box-shadow:0 0 40px rgba(0,0,0,.5)}</style></head><body><iframe id="f"></iframe><script>const pages=${JSON.stringify(pages)};let cp=0;function render(p){const f=document.getElementById('f');f.srcdoc='<!DOCTYPE html><html><body style="margin:0;background:#fff;font-family:sans-serif">'+p.elements.map(el=>'<div style="position:absolute;left:'+el.x+'px;top:'+el.y+'px;width:'+el.w+'px;height:'+el.h+'px">'+(el.type==='btn'?'<div style="width:100%;height:100%;background:#8b5cf6;color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center">'+el.text+'</div>':el.type==='nav'?'<div style="width:100%;height:100%;background:#1f2937;color:#fff;display:flex;align-items:center;padding:0 16px">'+el.text+'</div>':'<div style="padding:4px">'+el.text+'</div>')+'</div>').join('')+'</body></html>';f.onload=()=>{f.contentDocument.querySelectorAll('div[style*="background:#8b5cf6"],div[style*="background: rgb(139, 92, 246)"]').forEach(b=>{b.style.cursor='pointer'})}}render(pages[0]);</script></body></html>`);
+  const dialog=document.createElement('dialog');
+  dialog.className='preview';
+  const close=document.createElement('button');
+  close.textContent='关闭预览';
+  close.onclick=()=>dialog.close();
+  const frame=document.createElement('div');
+  dialog.append(close,frame);
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  function show(page){
+    render(page,frame);
+    frame.scrollTop=0;
+    const items=page.elements;
+    Array.from(frame.children).forEach((node,i)=>{
+      node.classList.remove('sel');
+      node.querySelector('.del-btn')?.remove();
+      const target=pages.find(p=>p.id===items[i].link);
+      node.style.cursor=target?'pointer':'default';
+      if(!target)return;
+      node.tabIndex=0;
+      node.setAttribute('role','button');
+      node.onclick=()=>show(target);
+      node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(target)}};
+    });
+  }
+  show(pages[0]);
+  dialog.showModal();
 }
-
 function exportProto(){
   const blob=new Blob([JSON.stringify({pages,current:currentPageId},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='prototype.json';a.click();

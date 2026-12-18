@@ -14,6 +14,7 @@ function draw(board){
   function select(p){
     const i=p-1
     for(const cell of grid.children) cell.setAttribute('aria-pressed',cell.value===String(p))
+    for(const chief of el('chiefs').children) chief.setAttribute('aria-pressed',chief.value===String(p))
     document.querySelector('#detail h3').textContent=names[i]+'宫 · '+directions[i]
     const items={'九星':board.stars[i],'八门':board.gates[i]||'虚中','九神':board.gods[i],'天盘':board.heaven[i],'地盘':board.earth[i]}
     document.querySelector('#detail dl').innerHTML=Object.entries(items).map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')
@@ -22,15 +23,27 @@ function draw(board){
     const i=p-1
     const cell=document.createElement('button')
     cell.value=p
-    cell.innerHTML=`<small>${names[i]}</small><strong>${board.stars[i]}</strong><span>${board.gates[i]||'虚中'} · ${board.gods[i]}</span>`
+    cell.innerHTML=`<small>${names[i]} · ${directions[i]}</small><strong>${board.stars[i]}</strong><span>${board.gates[i]||'虚中'} · ${board.gods[i]}</span>`
     cell.onclick=()=>select(p)
     grid.append(cell)
   }
   for(const [id,label,value,p] of [['star','值符',board.zhiFu.star,board.zhiFu.palace],['gate','值使',board.zhiShi.gate,board.zhiShi.palace]]){
+    el(id).value=p
     el(id).innerHTML=`<small>${label} · ${names[p-1]}宫</small><strong>${value}</strong>`
     el(id).onclick=()=>select(p)
   }
   select(board.zhiFu.palace)
+}
+
+el('grid').onkeydown=event=>{
+  const offset={ArrowUp:-3,ArrowDown:3,ArrowLeft:-1,ArrowRight:1}[event.key]
+  if(!offset) return
+  event.preventDefault()
+  const cells=[...event.currentTarget.children]
+  const i=cells.indexOf(event.target.closest('button'))
+  if((offset===-1 && i%3===0)||(offset===1 && i%3===2)) return
+  const next=cells[i+offset]
+  if(next){next.focus();next.click()}
 }
 
 function invalidate(message){
@@ -44,9 +57,10 @@ function calculate(){
   const stamp=date.value+'T'+time.value.padEnd(8,':00')
   const instant=new Date(stamp+'+08:00')
   try {
-    const pillars=Solar.fromYmdHms(...stamp.split(/[-T:]/).map(Number)).getLunar().getEightChar()
+    const lunar=Solar.fromYmdHms(...stamp.split(/[-T:]/).map(Number)).getLunar()
+    const pillars=lunar.getEightChar()
     pillars.setSect(1)
-    const bureau=getQimenBureau({juMethod:el('method').value},instant,pillars.getDayGan(),pillars.getDayZhi())
+    const bureau=getQimenBureau({juMethod:el('method').value},instant,pillars.getDayGan(),pillars.getDayZhi(),lunar)
     const {round,yuan,solarTerm,start,end}=bureau
     const xun=pillars.getTimeXun()
     const hidden=QIMEN_HIDDEN_JIA[xun]

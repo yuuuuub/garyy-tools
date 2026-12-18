@@ -7,13 +7,15 @@ const sounds = 'jiǎo kàng dī fáng xīn wěi jī dǒu niú nǚ xū wēi shì 
 const wrap = n => (n%28+28)%28;
 const full = i => mansions[i].slice(0,3).join('');
 const zone = i => mansions[i][3]+'方'+mansions[i][4];
-const buttons = [];
+const buttons = [], dots = [], headings = [];
+let viewed;
 let current;
 
 mansions.forEach(([name,star],i)=>{
   if (i%7===0) {
     const heading = document.createElement('strong');
     heading.textContent=zone(i);
+    headings.push(heading);
     get('catalog').append(heading);
   }
   const button=document.createElement('button');
@@ -27,12 +29,21 @@ mansions.forEach(([name,star],i)=>{
   const dot=document.createElement('i');
   dot.style.transform='rotate('+i*360/28+'deg)';
   get('ring').append(dot);
+  dots.push(dot);
 });
 
 function select(i){
   const [name]=mansions[i];
   get('ring').querySelector('strong').textContent=name;
-  get('ring').querySelectorAll('i').forEach((dot,j)=>dot.classList.toggle('lit',i===j));
+  if(viewed!==undefined){
+    dots[viewed].classList.remove('lit');
+    headings[Math.floor(viewed/7)].textContent=zone(viewed);
+  }
+  viewed=i;
+  dots[i].classList.add('lit');
+  const reading=document.createElement('span');
+  reading.textContent=full(i)+' · '+sounds[i]+' xiù';
+  headings[Math.floor(i/7)].append(reading);
   get('zone').textContent=zone(i)+' · 第 '+(i%7+1)+' 宿';
   get('title').textContent=full(i);
   get('sound').textContent=name+'宿（'+sounds[i]+' xiù）';
@@ -73,6 +84,7 @@ function ask(){
     deck=mansions.map((_,i)=>i);
     correct=answered=0;
   }
+  get('progress').value=answered;
   const i=deck.splice(Math.floor(Math.random()*deck.length),1)[0];
   const answers=get('answers');
   answers.replaceChildren();
@@ -85,7 +97,7 @@ function ask(){
     option.onclick=()=>{
       const hit=zone(start)===zone(i);
       if(hit) correct++;
-      answered++;
+      get('progress').value=++answered;
       for(const button of answers.children){
         button.disabled=true;
         button.classList.toggle('answer',button.textContent===zone(i));
@@ -93,9 +105,13 @@ function ask(){
       get('feedback').textContent=(hit?'答对了。':'再记一次。')+full(i)+' 属于'+zone(i)+'，本轮答对 '+correct+' / '+answered+' 题。';
       get('again').textContent=deck.length?'下一题':'再练一轮';
       get('again').hidden=false;
+      get('again').focus({preventScroll:true});
     };
     answers.append(option);
   }
 }
-get('again').onclick=ask;
+get('again').onclick=()=>{
+  ask();
+  get('answers').firstElementChild.focus();
+};
 ask();

@@ -38,16 +38,7 @@ const cycle = (value) => (value % 9 + 9) % 9;
 function termInstant(solar) {
   return /* @__PURE__ */ new Date(solar.toYmdHms().replace(" ", "T") + "+08:00");
 }
-function getQimenBureau(input, instant, dayGan, dayZhi) {
-  const beijing = new Date(instant.getTime() + 8 * 36e5);
-  const lunar = Solar.fromYmdHms(
-    beijing.getUTCFullYear(),
-    beijing.getUTCMonth() + 1,
-    beijing.getUTCDate(),
-    beijing.getUTCHours(),
-    beijing.getUTCMinutes(),
-    beijing.getUTCSeconds()
-  ).getLunar();
+function getQimenBureau(input, instant, dayGan, dayZhi, lunar) {
   const previous = lunar.getPrevJieQi();
   const next = lunar.getNextJieQi();
   if (!previous || !next || !BUREAUS[previous.getName()]) throw new Error("奇门节气区间不可用");

@@ -7,13 +7,18 @@ const swatches = document.querySelector('#swatches');
 const save = document.querySelector('#export');
 const sample = '/assets/lake.webp';
 const maxBytes = 18 * 1024 * 1024;
+const count = document.querySelector('#count');
+const feedback = document.querySelector('#feedback');
+count.setAttribute('aria-label', pick('配色数量', 'Color count'));
+count.disabled = true;
 let colors = [];
 let latestRequest = 0;
 
 async function loadPalette(url, name, useObjectURL = false) {
   const request = ++latestRequest;
   status.textContent = pick('正在取色…', 'Extracting colors…');
-  save.disabled = true;
+  feedback.hidden = true;
+  save.disabled = count.disabled = true;
   colors = [];
   swatches.replaceChildren();
   const image = new Image();
@@ -21,7 +26,7 @@ async function loadPalette(url, name, useObjectURL = false) {
   try {
     await image.decode();
     if (request !== latestRequest) return;
-    const canvas = document.createElement('canvas');
+    const canvas = source;
     const scale = Math.min(1, 640 / Math.max(image.width, image.height));
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -29,32 +34,9 @@ async function loadPalette(url, name, useObjectURL = false) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    // The sampler ignores nearly white pixels. Fall back to the first pixel for white-only images.
-    const thumbnail = new Image();
-    thumbnail.src = canvas.toDataURL();
-    await thumbnail.decode();
-    if (request !== latestRequest) return;
-    const sampled = new ColorThief().getPalette(thumbnail, 6, 4);
-    const palette = sampled?.length ? sampled : [Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))];
-    colors = [...new Set(palette.map(rgb => '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase()))];
-    source.src = canvas.toDataURL('image/jpeg', 0.9);
-    source.alt = name;
-    for (const color of colors) {
-      const button = document.createElement('button');
-      const chip = document.createElement('span');
-      chip.style.backgroundColor = color;
-      button.append(chip, color);
-      button.setAttribute('aria-label', pick('复制 ', 'Copy ') + color);
-      button.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(color);
-          status.textContent = pick('已复制 ', 'Copied ') + color;
-        } catch {
-          status.textContent = pick('可以手动复制：', 'Copy manually: ') + color;
-        }
-      };
-      swatches.append(button);
-    }
+    source.setAttribute('aria-label', name);
+    renderPalette();
+    count.disabled = false;
     save.disabled = false;
     status.textContent = name;
   } catch {
@@ -63,6 +45,37 @@ async function loadPalette(url, name, useObjectURL = false) {
     if (useObjectURL) URL.revokeObjectURL(url);
   }
 }
+
+function renderPalette() {
+    feedback.hidden = true;
+    swatches.replaceChildren();
+    // Color Thief reads the natural dimensions before drawing its canvas source.
+    const canvas = Object.assign(source, {naturalWidth: source.width, naturalHeight: source.height});
+    const context = canvas.getContext('2d');
+    const sampled = new ColorThief().getPalette(canvas, Number(count.value), 4);
+    const palette = sampled?.length ? sampled : [Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))];
+    colors = [...new Set(palette.map(rgb => '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase()))];
+    for (const color of colors) {
+      const button = document.createElement('button');
+      const chip = document.createElement('span');
+      chip.style.backgroundColor = color;
+      button.append(chip, color);
+      button.setAttribute('aria-label', pick('复制 ', 'Copy ') + color);
+      button.onclick = async () => {
+        swatches.querySelector('.selected')?.classList.remove('selected');
+        button.classList.add('selected');
+        feedback.hidden = false;
+        try {
+          await navigator.clipboard.writeText(color);
+          feedback.textContent = pick('已复制 ', 'Copied ') + color;
+        } catch {
+          feedback.textContent = pick('可以手动复制：', 'Copy manually: ') + color;
+        }
+      };
+      swatches.append(button);
+    }
+}
+count.onchange = renderPalette;
 
 picker.onchange = () => {
   const file = picker.files[0];

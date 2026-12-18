@@ -49,17 +49,20 @@ function deal(count) {
   notes.replaceChildren();
   hint.textContent = '点击牌背翻开，查看对应的思考提示。';
   for (const position of positions) {
-    const [name, icon, upright, reversed] = remaining.splice(drawIndex(remaining.length), 1)[0];
+    const drawn = remaining.splice(drawIndex(remaining.length), 1)[0];
+    const [name, icon, upright, reversed] = drawn;
     const flipped = drawIndex(2) === 1;
     const orientation = flipped ? '逆位' : '正位';
     const button = document.createElement('button');
     button.className = 'back';
     button.textContent = position;
+    button.setAttribute('aria-label', '翻开' + position);
     const article = document.createElement('article');
     article.hidden = true;
     notes.append(article);
     button.onclick = () => {
       button.disabled = true;
+      button.setAttribute('aria-label', position + ' · ' + name + orientation);
       button.className = '';
       const image = new Image();
       image.src = 'icons/' + icon + '.svg';
@@ -75,7 +78,19 @@ function deal(count) {
       const terms = document.createElement('div');
       terms.className = 'terms';
       terms.textContent = keywords.get(icon);
-      article.append(heading, terms, description);
+      const more = document.createElement('button');
+      more.textContent = '查看正逆位 ↓';
+      more.setAttribute('aria-label', '查看' + name + '正逆位');
+      more.onclick = () => {
+        const library = document.querySelector('#library');
+        library.open = true;
+        suit.selectedIndex = packs.all.indexOf(drawn) < deck.length ? 0 :
+          Array.from(suit.options).findIndex(option => name.startsWith(option.value));
+        listCards(packs.all.indexOf(drawn));
+        card.focus({preventScroll:true});
+        library.scrollIntoView({block:'nearest'});
+      };
+      article.append(heading, terms, description, more);
       article.hidden = false;
       revealed++;
       hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
@@ -101,21 +116,22 @@ function showCard() {
   up.textContent = '正位 · ' + upright;
   down.textContent = '逆位 · ' + reversed;
 }
-function listCards() {
+function listCards(selected) {
   card.replaceChildren();
   packs.all.forEach(([name], i) => {
     if (suit.selectedIndex === 0 ? i < deck.length : name.startsWith(suit.value)) {
       card.add(new Option(name, i));
     }
   });
+  if (selected !== undefined) card.value = selected;
   showCard();
 }
-suit.onchange = listCards;
+suit.onchange = () => listCards();
 card.onchange = showCard;
 listCards();
 
-single.onclick = () => deal(1);
-triple.onclick = () => deal(3);
+single.onclick = () => { if (positions.length !== 1) deal(1); };
+triple.onclick = () => { if (positions.length !== 3) deal(3); };
 document.querySelector('#shuffle').onclick = () => deal(positions.length);
 deal(1);
 

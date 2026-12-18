@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>手串定制 · 新中式雅韵</title>
-<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+<link rel="preload" href="vue.global.prod.js" as="script">
+<link rel="preload" href="fabric.min.js" as="script">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -158,11 +158,15 @@ body{font-family:'PingFang SC','Helvetica Neue','Microsoft YaHei',sans-serif;bac
   .header-actions .btn span{display:none}
   .bead-counter{font-size:11px;padding:4px 10px}
 }
+#app{width:100%;max-width:1400px}
+[v-cloak]{visibility:hidden}
+@media(max-width:760px){.header,.header-right,.header-actions{flex-wrap:wrap;gap:8px}.header-actions .btn{padding:7px;font-size:12px}.header-right{min-width:0}.main,.canvas-box{min-width:0;max-width:100%}}
+@media(max-width:760px){.canvas-header,.canvas-header>div,.style-list,.style-grid{flex-wrap:wrap}.canvas-box{flex:none;width:100%}.canvas-wrap{width:100%}.panel-left>*{max-width:100%}.header-actions{gap:4px}.canvas-header{gap:8px}}
 </style>
 </head>
 <body>
 
-<div id="app">
+<div id="app" v-cloak>
   <header class="header">
     <div class="logo">
       <div class="logo-icon">串</div>
@@ -331,6 +335,9 @@ body{font-family:'PingFang SC','Helvetica Neue','Microsoft YaHei',sans-serif;bac
   </div>
 </div>
 
+<!-- Vue and Fabric.js, MIT. See vue-LICENSE.txt and fabric-LICENSE.txt. -->
+<script src="vue.global.prod.js"></script>
+<script src="fabric.min.js"></script>
 <script>
 const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue
 
@@ -395,9 +402,10 @@ createApp({
     ])
 
     function applyCombo(combo) {
+      saveHistory()
       // 先清空
       beadList.forEach(o => canvas.remove(o))
-      beadList = []
+      beadList.length = 0
       // 设置款式和手围
       currentStyle.value = combo.style
       currentWrist.value = combo.wrist
@@ -484,8 +492,8 @@ createApp({
     const canvasBox = ref(null)
     let canvas = null
     let ringObj = null
-    let beadList = []
-    let history = [] // 撤销历史
+    const beadList = Vue.shallowReactive([])
+    const history = Vue.shallowReactive([]) // 撤销历史
     let priceBounce = ref(false)
 
     const toast = ref({ show:false, text:'', icon:'✓' })
@@ -530,19 +538,21 @@ createApp({
 
     // ====== 撤销 ======
     function saveHistory() {
-      history.push(beadList.map(o => ({
+      history.push({style:currentStyle.value,wrist:currentWrist.value,beads:beadList.map(o => ({
         beadId: o.beadId, beadName: o.beadName, beadPrice: o.beadPrice,
         left: o.left, top: o.top, radius: o.radius,
         fill: o.fill, stroke: o.stroke, strokeWidth: o.strokeWidth,
-      })))
+      }))})
       if (history.length > 30) history.shift()
     }
     function undo() {
       if (history.length === 0) return
-      const state = history.pop()
+      const {style,wrist,beads:state} = history.pop()
+      currentStyle.value = style
+      currentWrist.value = wrist
       // 清除当前
       beadList.forEach(o => canvas.remove(o))
-      beadList = []
+      beadList.length = 0
       // 恢复
       state.forEach(s => {
         const bead = beadTypes.value.find(b=>b.id===s.beadId)
@@ -713,7 +723,7 @@ createApp({
       if (!canvas || beadList.length === 0) return
       saveHistory()
       beadList.forEach(o => canvas.remove(o))
-      beadList = []
+      beadList.length = 0
       drawRing()
       canvas.renderAll()
       showToast('已清空画布', '🗑')

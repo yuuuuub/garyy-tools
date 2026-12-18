@@ -14,7 +14,7 @@ function clearReading() {
   summary = '';
   reading.hidden = true;
   byId('feedback').textContent = '';
-  if (hexagrams.size === 64) status.textContent = '';
+  if (hexagrams.size === 64) status.textContent = timed && loadingCalendar ? '正在加载历法…' : '';
 }
 
 function describe(trigram) {
@@ -46,7 +46,12 @@ function addFigure(title, hexagram, moving) {
   verse.textContent = '卦辞　' + hexagram.judgment.zh_hans;
   const image = document.createElement('p');
   image.textContent = '象曰　' + hexagram.image.zh_hans;
-  details.append(heading, verse, image);
+  const link = document.createElement('a');
+  link.href = '../zhouyi/#gua-' + hexagram.number;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = '在卦典中读' + name.textContent + '卦全文 ↗';
+  details.append(heading, verse, image, link);
   byId('texts').append(details);
 }
 
@@ -67,9 +72,31 @@ function setNow() {
   hour.value = Math.floor((bj.getUTCHours()+1)/2)%12+1;
 }
 
+// Only time readings need the lunar calendar. Keep numeric mode usable while it loads.
+let loadingCalendar = false;
+function syncControls() {
+  const disabled = loadingCalendar && timed || hexagrams.size !== 64 || trigrams.size !== 8;
+  form.querySelector('.primary').disabled = byId('example').disabled = byId('now').disabled = disabled;
+}
+function loadCalendar() {
+  if (loadingCalendar || typeof Solar !== 'undefined') return;
+  loadingCalendar = true;
+  const script = document.createElement('script');
+  script.src = '/assets/vendor/lunar-1.7.9.js';
+  script.onload = script.onerror = () => {
+    loadingCalendar = false;
+    syncControls();
+    if (timed && hexagrams.size === 64) {
+      status.textContent = typeof Solar === 'undefined' ? '历法加载失败，请刷新页面或改用双数起卦。' : '';
+    }
+  };
+  document.head.append(script);
+}
 function switchMode(useTime) {
   if (timed === useTime) return;
   timed = useTime;
+  if (timed) loadCalendar();
+  syncControls();
   clearReading();
   byId('numbers').setAttribute('aria-pressed', !timed);
   byId('calendar').setAttribute('aria-pressed', timed);
@@ -205,8 +232,8 @@ try {
   for (const item of data.hexagrams) hexagrams.set(item.binary, item);
   for (const item of data.trigrams) trigrams.set(item.key, item);
   if (hexagrams.size !== 64 || trigrams.size !== 8) throw Error('Incomplete data');
-  form.querySelector('.primary').disabled = byId('example').disabled = byId('now').disabled = false;
-  if (hexagrams.size === 64) status.textContent = '';
+  syncControls();
+  clearReading();
 } catch {
   status.textContent = '卦辞加载失败，请刷新页面重试。';
 }

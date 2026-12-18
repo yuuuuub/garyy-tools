@@ -51,6 +51,7 @@ function clearReading(){
   get('result').hidden=true;
   get('steps').replaceChildren();
   get('explain').textContent='';
+  get('route').replaceChildren();
   get('answer').querySelector('h2').textContent='';
   get('answer').querySelector('p').textContent='';
 }
@@ -66,7 +67,12 @@ function render(counts,labels) {
     const rest = (count-1)%6;
     const route=Array.from({length:rest+1},(_,k)=>names[(start+k)%6]);
     get('explain').textContent='从'+names[start]+'数起，起点算一。'+
-      (laps?'绕行 '+laps+' 圈后，':'')+'再走 '+rest+' 步。'+route.join(' → ')+'。';
+      (laps?'绕行 '+laps+' 圈。':'')+(rest?'再走 '+rest+' 步。':'停在起点。');
+    get('route').replaceChildren(...route.map(palace=>{
+      const node=document.createElement('li');
+      node.textContent=palace;
+      return node;
+    }));
     browse(position);
   }
   steps.forEach(({position,count},i)=>{
@@ -89,6 +95,10 @@ form.onsubmit=e=>{
   if (!timed) {
     get('status').textContent='三数起课 · 点选任一步查看数法';
     render(fields.map(input=>Number(input.value)),['一','二','三']);
+    return;
+  }
+  if(typeof Solar==='undefined'){
+    get('status').textContent='历法未能载入，请刷新重试，或切换到三数起课。';
     return;
   }
   const lunar=Solar.fromYmd(...get('date').value.split('-').map(Number)).getLunar();
