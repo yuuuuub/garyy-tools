@@ -12,7 +12,7 @@ const collection=[
   ['six-coins','六爻起卦','掷铜钱看卦辞，按日期查六神、旬空与纳甲。','I Ching','Cast coins and explore the six spirits and void branches by date.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦 六兽 空亡 日柱 六神 旬空'],
   ['bazi-calendar','八字排盘','排四柱、查十神与大运流年，或用八字反查日期。','Four Pillars','Explore the Four Pillars, decade cycles and yearly signs.','算命 生辰 农历 玄学 日主 干支 五行 纳音 反查八字 四柱反查 八字反推 大运 起运 流年 流月 顺排 逆排 dayun liunian 时辰 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','抽牌看正逆位，用关键词练习辨认 78 张塔罗牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 tarot quiz'],
-  ['plum-oracle','梅花易数','按时间或双数起卦，对照十二时辰的卦象。','Plum Blossom','Compare hexagrams by time or cast with two numbers.','易经 数字 双数 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
+  ['plum-oracle','梅花易数','用两数、时辰或诗句起卦，读体用与动爻。','Plum Blossom','Cast by time, numbers or the length of a verse.','易经 数字 双数 字数起卦 文字起卦 字占 诗词 句占 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','查上升星座、十二宫、行星相位与全年逆行历。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 上升点 天顶 整宫制 宫位 出生星盘 ASC MC 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
   ['zhouyi','周易卦典','查六十四卦原文，逐爻对读两卦，看互错综卦。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻'],
   ['ziwei','紫微斗数','排出十二宫星盘，点选宫位看主星与三方四正。','Zi Wei Dou Shu','Explore the twelve palaces of a Chinese star chart.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 玄学 ziwei 星盘'],

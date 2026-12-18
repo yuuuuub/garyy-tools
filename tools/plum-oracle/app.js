@@ -92,23 +92,65 @@ function loadCalendar() {
   };
   document.head.append(script);
 }
-function switchMode(useTime) {
-  if (timed === useTime) return;
-  timed = useTime;
+// Count and sentence_pair adapted from hhszzzz/taibu 4b2a51a (MIT, TAIBU-LICENSE.txt).
+// Use explicit line breaks so punctuation in a verse never changes the split.
+const verseInput = byId('verseInput');
+const split = byId('split');
+let written = false;
+function wordNumbers() {
+  const lines = verseInput.value.trim().split(/\n+/).filter(line => line.trim());
+  if (lines.length > 2) return {error:'请保留一行或两行文字。'};
+  const parts = lines.map(line => Array.from(line.normalize('NFKC').replace(/[^\p{L}\p{N}\p{Script=Han}]+/gu, '')));
+  if (!parts.length || parts.some(part => !part.length)) return {error:'每行请至少输入一个汉字、字母或数字。'};
+  const single = parts.length === 1;
+  if (single) {
+    if (parts[0].length < 2) return {error:'一行起卦至少需要两个字。'};
+    parts.push(parts[0].splice(Math.floor(parts[0].length / 2)));
+  }
+  const first = parts[0].length, second = parts[1].length;
+  const source = '字数起卦 · ' + (single ? '单行拆分' : '两行分取') + ' · 共 ' + (first + second) + ' 字';
+  return {first, second, parts, source, steps:'上取 ' + first + ' 字，下取 ' + second + ' 字。'};
+}
+
+function preview() {
+  const data = wordNumbers();
+  split.replaceChildren();
+  if (data.error) {
+    if (verseInput.value) split.textContent = data.error;
+    return;
+  }
+  data.parts.forEach((part, i) => {
+    const box = document.createElement('div');
+    const title = document.createElement('small');
+    title.textContent = (i ? '下卦' : '上卦') + ' · ' + part.length + ' 字';
+    box.append(title, part.join(''));
+    split.append(box);
+  });
+}
+verseInput.oninput = preview;
+
+function switchMode(mode) {
+  timed = mode === 'calendar';
+  written = mode === 'words';
   if (timed) loadCalendar();
   syncControls();
   clearReading();
-  byId('numbers').setAttribute('aria-pressed', !timed);
+  byId('numbers').setAttribute('aria-pressed', !timed && !written);
+  byId('words').setAttribute('aria-pressed', written);
+  byId('written').hidden = byId('written').disabled = !written;
   byId('calendar').setAttribute('aria-pressed', timed);
-  byId('numeric').hidden = byId('numeric').disabled = timed;
+  byId('numeric').hidden = byId('numeric').disabled = timed || written;
   byId('timed').hidden = byId('timed').disabled = !timed;
   byId('now').hidden = !timed;
-  byId('example').textContent = timed ? '观梅占示例' : '试用示例';
+  byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : '试用示例';
   if (timed && !date.value && !hour.value) setNow();
 }
 
-byId('numbers').onclick = () => switchMode(false);
-byId('calendar').onclick = () => switchMode(true);
+for (const button of byId('modes').children) {
+  button.onclick = () => {
+    if (button.getAttribute('aria-pressed') !== 'true') switchMode(button.id);
+  };
+}
 byId('now').onclick = () => {
   setNow();
   form.requestSubmit();
@@ -171,7 +213,13 @@ function calculate(event) {
     status.textContent = '历法加载失败，请刷新页面或改用双数起卦。';
     return;
   }
-  const {first,second,source,steps} = timed ? timeNumbers() : {
+  const words = written && wordNumbers();
+  if (written && words.error) {
+    status.textContent = words.error;
+    verseInput.focus();
+    return;
+  }
+  const {first,second,source,steps} = timed ? timeNumbers() : written ? words : {
     first:Number(form.elements.upper.value), second:Number(form.elements.lower.value), source:'', steps:''
   };
   if (!first || !second) {
@@ -180,7 +228,8 @@ function calculate(event) {
   }
   const total = timed ? second : first + second;
   const {upper,lower,moving,original,inner,changed} = derive(first,second,total);
-  byId('source').hidden = byId('compare').hidden = !timed;
+  byId('source').hidden = !source;
+  byId('compare').hidden = !timed;
   byId('source').textContent = source;
   if (timed) compareHours(first);
   const line = original.lines.find(item => item.position === moving);
@@ -206,9 +255,15 @@ function calculate(event) {
 
 form.onsubmit = calculate;
 form.oninput = clearReading;
-form.onreset = clearReading;
+form.onreset = () => {
+  clearReading();
+  split.replaceChildren();
+};
 byId('example').onclick = () => {
-  if (timed) {
+  if (written) {
+    verseInput.value = '大江东去，\n浪淘尽。';
+    preview();
+  } else if (timed) {
     date.value = '2025-01-16';
     hour.value = '9';
   } else {
