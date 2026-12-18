@@ -253,7 +253,7 @@ function calculate() {
     }
     refresh();
     showMotion(instant);
-    if (comparisonPositions) renderComparison();
+    if (comparisonPositions) { renderComparison(); renderOverlay(); }
     byId('before').disabled = dateField.value === dateField.min;
     byId('after').disabled = dateField.value === dateField.max;
     byId('status').textContent = dateField.value + ' ' + timeField.value + ' · 北京时间';
@@ -392,7 +392,71 @@ for (const filter of [firstBody,secondBody]) {
 }
 orb.onchange = renderComparison;
 byId('compareLink').onclick = () => { byId('compare').open = true; };
+const otherCity = byId('otherCity'), otherLat = byId('otherLat'), otherLon = byId('otherLon');
+const intoA = byId('intoA'), intoB = byId('intoB');
+const gridOverlay = byId('overlayGrid');
+let otherAxes = null;
+let receiveB = false;
+let overlayIndex = 0;
+for (const name of Object.keys(cities)) otherCity.add(new Option(name,name));
+function setOtherLocation(value) {
+  const enabled = !!value;
+  for (const input of [otherLat,otherLon]) input.disabled = input.parentElement.hidden = !enabled;
+  if (value !== 'custom') [otherLat.value,otherLon.value] = cities[value] || ['',''];
+}
+otherCity.onchange = () => {
+  setOtherLocation(otherCity.value);
+  if (other.checkValidity()) other.requestSubmit();
+};
+otherLat.oninput = otherLon.oninput = () => { otherCity.value='custom'; };
+intoA.onclick = () => { receiveB=false; renderOverlay(); };
+intoB.onclick = () => { receiveB=true; renderOverlay(); };
+
+function renderOverlay() {
+  gridOverlay.replaceChildren();
+  const hint = byId('overlayHint'), detail = byId('overlayDetail');
+  detail.textContent = '';
+  byId('directions').hidden = !axes && !otherAxes;
+  if (!axes && !otherAxes) {
+    hint.textContent = '请在甲盘或乙盘选择一个地点，即可查看落宫。';
+    return;
+  }
+  intoA.disabled = !axes;
+  intoB.disabled = !otherAxes;
+  if (!axes || !otherAxes) receiveB = !!otherAxes;
+  intoA.setAttribute('aria-pressed',!receiveB);
+  intoB.setAttribute('aria-pressed',receiveB);
+  const receiver = receiveB ? '乙' : '甲';
+  const source = receiveB ? '甲' : '乙';
+  const asc = (receiveB ? otherAxes : axes).asc;
+  const start = Math.floor(asc/30);
+  const place = (receiveB ? otherCity : city).value;
+  hint.textContent = receiver+'盘 · '+(place==='custom'?'自定经纬度':place)+' · 上升 '+zodiac(asc)+'。点选天体查看宫位主题。';
+  const stars = receiveB ? positions : comparisonPositions;
+  function choose(index) {
+    overlayIndex = index;
+    const star = stars[index];
+    const house = (Math.floor(star.longitude/30)-start+12)%12;
+    Array.from(gridOverlay.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+    detail.textContent = source+'盘'+star.name+' · '+zodiac(star.longitude)+'，落入'+receiver+'盘第 '+(house+1)+' 宫。传统主题为'+themes[house]+'。';
+  }
+  for (const star of stars) {
+    const sign = Math.floor(star.longitude/30);
+    const house = (sign-start+12)%12;
+    const button = document.createElement('button');
+    const name = document.createElement('b');
+    name.textContent = star.name;
+    button.append(name, signs[sign]+' · '+(house+1)+'宫');
+    button.onclick = () => choose(star.index);
+    gridOverlay.append(button);
+  }
+  choose(overlayIndex);
+}
+
 function clearComparison() {
+  otherAxes = null;
+  gridOverlay.replaceChildren();
+  byId('overlayDetail').textContent = byId('overlayHint').textContent = '';
   comparisonPositions = null;
   byId('comparison').hidden = true;
   byId('crossPairs').replaceChildren();
@@ -401,14 +465,20 @@ function clearComparison() {
 }
 other.oninput = clearComparison;
 other.onreset = () => {
+  setOtherLocation('');
+  receiveB = false;
+  overlayIndex = 0;
   clearComparison();
   firstBody.value = secondBody.value = '';
   orb.value = '5';
 };
 other.onsubmit = event => {
   event.preventDefault();
-  comparisonPositions = atInstant(new Date(otherDate.value+'T'+otherTime.value+'+08:00'));
+  const instant = new Date(otherDate.value+'T'+otherTime.value+'+08:00');
+  comparisonPositions = atInstant(instant);
+  otherAxes = otherCity.value ? chartAxes(instant,Number(otherLat.value),Number(otherLon.value)) : null;
   renderComparison();
+  renderOverlay();
 };
 byId('compareNow').onclick = () => {
   [otherDate.value,otherTime.value] = Motion.local(Date.now()).split(' ');
