@@ -23,7 +23,8 @@ const collection=[
   ['xiaoliuren','小六壬','用时间或三个数起课，逐步看六宫落点。','Xiao Liu Ren','Follow three counts through the six traditional palaces.','小六壬 占卜 掐指 三数起课 时间起课 大安 留连 速喜 赤口 小吉 空亡 六宫 xiaoliuren'],
   ['solar-time','真太阳时','按经度校正北京时间，对照十二时辰与当地正午。','Solar Time','Compare Beijing time and apparent solar time by longitude.','平太阳时 日晷 八字 紫微斗数 经度 时差 均时差 时辰 出生时间 日中'],
   ['qimen','奇门遁甲','按时辰排飞盘，点读九宫的星、门、神与奇仪。','Qi Men Dun Jia','Explore the nine palaces of a flying Qi Men chart.','时家奇门 飞盘 拆补法 阴遁 阳遁 八门 九星 九神 值符 值使 旬首 排盘 qimen'],
-  ['almanac','黄历择日','按事项筛选整月宜忌，找出相符的周末。','Chinese Almanac','Filter the traditional calendar by activity and weekend.','老黄历 黄道吉日 万年历 农历 日历 婚嫁 嫁娶 入宅 搬家 出行 开市 建除十二神 huangli zeri']
+  ['almanac','黄历择日','按事项筛选整月宜忌，找出相符的周末。','Chinese Almanac','Filter the traditional calendar by activity and weekend.','老黄历 黄道吉日 万年历 农历 日历 婚嫁 嫁娶 入宅 搬家 出行 开市 建除十二神 huangli zeri'],
+  ['eclipses','日月食历','查全年日食月食、月食阶段与食甚时的黄道位置。','Eclipse Calendar','Explore solar and lunar eclipses, phases and zodiac positions.','日全食 月全食 月偏食 日偏食 日环食 半影月食 血月 天象 星盘 星座 rishi yueshi eclipse']
 ];
 let tab=0,mode=read('layout')==='list'?'list':'grid';
 const tabs=document.querySelectorAll('[data-tab]'),modes=document.querySelectorAll('[data-mode]');
