@@ -14,6 +14,65 @@ for (const id of ['upper','lower']) {
   book.trigrams.forEach((t,i)=>get(id).add(new Option(t.name.zh_hans+' · '+names[i],t.key)));
 }
 
+const families = new Map();
+const palaceInfo = new Map();
+if (typeof Najia !== 'undefined') {
+  for (const name of '乾坎艮震巽离坤兑') {
+    families.set(name,[]);
+    get('palace').add(new Option(name+'宫',name));
+  }
+  for (const h of book.hexagrams) {
+    const info = Najia.palaceOf(Array.from(h.binary,Number));
+    palaceInfo.set(h,info);
+    families.get(info.palace)[info.step] = h;
+  }
+} else {
+  get('palaceField').hidden = get('lineage').hidden = true;
+}
+
+function showFamily(h) {
+  const info = palaceInfo.get(h);
+  if (!info) return;
+  const family = families.get(info.palace);
+  const lineNames = ['初爻','二爻','三爻','四爻','五爻','上爻'];
+  const palace = family[0].name[lang]+'宫';
+  get('family').textContent = palace+'属'+info.palaceElement+' · '+info.stepName;
+  if (!get('lineage').open) return;
+  const nav = get('sequence');
+  nav.replaceChildren();
+  family.forEach((item,i)=>{
+    const prev = family[i-1];
+    const changed = [];
+    const link = document.createElement('a');
+    link.href = '#gua-'+item.number;
+    const label = document.createElement('small');
+    label.textContent = palaceInfo.get(item).stepName;
+    const bars = document.createElement('span');
+    bars.setAttribute('aria-hidden','true');
+    Array.from(item.binary).forEach((bit,j)=>{
+      const bar = document.createElement('i');
+      if (bit==='0') bar.classList.add('split');
+      if (prev && prev.binary[j]!==bit) {
+        changed.push(lineNames[j]);
+        bar.classList.add('altered');
+      }
+      bars.append(bar);
+    });
+    link.append(label,bars,item.name[lang]);
+    if (item===h) {
+      link.setAttribute('aria-current','true');
+      const step = prev ? prev.name[lang]+'卦变'+changed.join('、')+'，得'+item.name[lang]+'卦。' :
+        item.name[lang]+'卦为'+palace+'首卦。';
+      get('transition').textContent = step+'世在'+lineNames[info.shi-1]+'，应在'+lineNames[info.ying-1]+'。';
+    }
+    link.onclick = e=>{
+      if(item===current){e.preventDefault();return}
+      if(location.hash!=='#gua-'+current.number) history.replaceState(null,'','#gua-'+current.number);
+    };
+    nav.append(link);
+  });
+}
+
 function highlight(node,text) {
   const q = get('q').value.trim();
   if (!q || !text.includes(q)) return node.textContent = text;
@@ -30,6 +89,7 @@ function highlight(node,text) {
 function readEntry(h,focus=false) {
   compare(h,lang);
   current = h;
+  showFamily(h);
   const position = results.indexOf(h);
   get('previous').disabled = position <= 0;
   get('next').disabled = position === results.length-1;
@@ -87,12 +147,13 @@ function readEntry(h,focus=false) {
 
 function filterBook(preferred) {
   const q = get('q').value.trim();
-  const matches = book.hexagrams.filter(h=>
+  const family = families.get(get('palace').value);
+  const matches = (family || book.hexagrams).filter(h=>
     ['upper','lower'].every(id=>!get(id).value || get(id).value===h.trigrams[id]) &&
     (!q || (/^\d+$/.test(q) ? h.number===Number(q) :
       index.get(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
   results = matches;
-  get('count').textContent = matches.length ? '共 '+matches.length+' 卦 · 选一卦读原文' : '没有匹配的卦，请更换关键词或重置筛选。';
+  get('count').textContent = matches.length ? '共 '+matches.length+(family?' 卦 · 按宫序排列':' 卦 · 选一卦读原文') : '没有匹配的卦，请更换关键词或重置筛选。';
   get('matches').replaceChildren();
   for(const h of matches){
     const a = document.createElement('a');
@@ -142,11 +203,12 @@ function navigate(){
   const h = book.hexagrams.find(x=>location.hash==='#gua-'+x.number);
   if(!h) return;
   if(!get('matches').querySelector('a[href="'+location.hash+'"]')){
-    get('q').value=get('upper').value=get('lower').value='';
+    get('q').value=get('upper').value=get('lower').value=get('palace').value='';
     filterBook(h);
   }
   readEntry(h,true);
 }
+get('lineage').ontoggle=()=>{if(current && get('lineage').open) showFamily(current)};
 window.addEventListener('hashchange',navigate);
 filterBook();
 navigate();

@@ -14,7 +14,7 @@ const collection=[
   ['tarot','塔罗手札','抽牌看正逆位，用关键词练习辨认 78 张塔罗牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 tarot quiz'],
   ['plum-oracle','梅花易数','用两数、时辰或诗句起卦，读体用与动爻。','Plum Blossom','Cast by time, numbers or the length of a verse.','易经 数字 双数 字数起卦 文字起卦 字占 诗词 句占 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','查上升星座与逆行历，对照双盘相位和落宫。','Planet Wheel','Compare aspects and house overlays between charts or explore retrogrades.','星盘 占星 星象 星座 黄道 行星 相位 天文 上升点 天顶 整宫制 宫位 出生星盘 双盘相位 宫位叠盘 双向落宫 叠盘 house overlay 比较盘 合盘 行运盘 相位对照 synastry transit ASC MC 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
-  ['zhouyi','周易卦典','查六十四卦原文，逐爻对读两卦，看互错综卦。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻'],
+  ['zhouyi','周易卦典','查原文、对读两卦，沿京房八宫谱看卦象演变。','I Ching Library','Explore all 64 hexagrams and their eight palace sequences.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻 京房八宫谱 八宫卦 游魂 归魂 世爻 应爻'],
   ['ziwei','紫微斗数','排十二宫，查三方四正，追踪宫干四化的来去。','Zi Wei Dou Shu','Trace the four transformations across all twelve palaces.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 宫干飞化 飞星 飞入 飞出 自化 化禄 化权 化科 化忌 玄学 ziwei 星盘'],
   ['moon','月相历','逐日看月亮盈亏，查朔、望与上下弦的时刻。','Moon Calendar','Explore lunar phases and exact quarter times.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 天文 moon phase'],
   ['hou','七十二候','查二十四节气的交节时刻，读每一候的草木鸟兽。','Seasonal Almanac','Explore 24 solar terms and 72 seasonal signs.','物候 二十四节气 24节气 历法 节令 四季 小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 七十二候 72候'],
