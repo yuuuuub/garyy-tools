@@ -174,6 +174,8 @@ function showNajia(original, changed) {
   for (const label of ['爻位','世应','六神','纳甲','六亲','变爻']) displayText('span', label, header);
   const rows = displayText('div', '', section);
   rows.id = 'najiaRows';
+  const hiddenKin = displayText('section', '', section);
+  hiddenKin.id = 'hiddenKin';
   const detail = displayText('p', '', section);
   detail.id = 'lineDetail';
   detail.setAttribute('aria-live','polite');
@@ -183,19 +185,47 @@ function showNajia(original, changed) {
     const kin = Najia.relativeOf(palace.palaceElement, pair[1]);
     return {text:pair + element, kin, reason:pair[1] + '属' + element + '，' + relations[kin] + '，故为' + kin};
   };
+  // Adapted from dsh-liuyao 0.2.2, lib/engine/najia.js fushenFor (MIT).
+  // Only the original six lines determine which relatives are absent.
+  const present = new Set(base.map(pair => describe(pair).kin));
+  const hidden = Najia.najiaOf(palace.palace, palace.palace).map(pair =>
+    present.has(describe(pair).kin) ? null : pair);
+  const missing = [...new Set(hidden.filter(Boolean).map(pair => describe(pair).kin))];
+  displayText('strong', missing.length ? '本卦缺' + missing.join('、') : '本卦六亲齐全，无需取伏神。', hiddenKin);
+  if (missing.length) {
+    displayText('p', '从' + palace.palace + '宫首卦取伏神，点选下方爻位对照本卦飞神。', hiddenKin);
+    hidden.forEach((pair,i) => {
+      if (!pair) return;
+      const from = describe(pair);
+      const button = displayText('button', positions[i] + '伏 · ' + from.kin + ' ' + from.text, hiddenKin);
+      button.value = i;
+      button.setAttribute('aria-controls', 'lineDetail');
+      button.onclick = () => choose(i);
+    });
+  }
   const isEmpty = pair => day && day.empty.includes(pair[1]);
   const spirit = i => day ? spirits[(day.start + i) % 6] : '—';
   function choose(i) {
     selected = i;
     for (const row of rows.children) row.setAttribute('aria-pressed', String(Number(row.value) === i));
+    for (const button of hiddenKin.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(Number(button.value) === i));
+    }
     const role = i+1 === palace.shi ? '（世爻）' : i+1 === palace.ying ? '（应爻）' : '';
     const moving = original.binary[i] !== changed.binary[i];
     detail.textContent = positions[i] + role + ' · ' + describe(base[i]).reason + '。' +
       (moving ? '动而化' + target[i] + '，' + describe(target[i]).reason + '。' : '');
+    if (hidden[i]) {
+      const fu = describe(hidden[i]);
+      const fei = describe(base[i]);
+      const empty = day ? (isEmpty(hidden[i]) ? '逢旬空' : '不空') : '';
+      displayText('span', '伏神' + fu.kin + fu.text + empty + '，伏于飞神' +
+        fei.kin + fei.text + '之下。', detail).className = 'flyPair';
+    }
     if (day) {
-      detail.textContent += day.pillar[0] + '日起' + spirit(0) + '，此爻临' + spirit(i) + '。' +
+      detail.append(day.pillar[0] + '日起' + spirit(0) + '，此爻临' + spirit(i) + '。' +
         '本爻' + base[i][1] + (isEmpty(base[i]) ? '逢旬空' : '不空') +
-        (moving ? '，变爻' + target[i][1] + (isEmpty(target[i]) ? '逢旬空' : '不空') : '') + '。';
+        (moving ? '，变爻' + target[i][1] + (isEmpty(target[i]) ? '逢旬空' : '不空') : '') + '。');
     }
   }
   for (let i=5; i>=0; i--) {
@@ -246,6 +276,7 @@ function showNajia(original, changed) {
   updateDay();
   const guide = displayText('details', '', section);
   displayText('summary', '怎样读纳甲表', guide);
+  displayText('p', '六亲按本卦宫五行排定。若本卦缺某类六亲，就在本宫上下卦相同的首卦中找它。该爻称伏神，盖在它上面的本卦同位爻称飞神。只看本卦有没有，变爻不参与补缺。', guide);
   displayText('p', '日期按北京时间零点换日，改日期不会重掷。六神从初爻向上排，甲乙日起青龙、丙丁朱雀、戊勾陈、己螣蛇、庚辛白虎、壬癸玄武，依次循环。', guide);
   displayText('p', '十天为一旬，十个天干依次配十二地支，余下两支称旬空。例如甲子旬从甲子到癸酉，戌亥为空。表中本爻和变爻各按自己的地支标“空”。', guide);
   displayText('p', '按京房八宫法，先找本卦所在的卦宫。世爻由卦在宫中的次序决定，与它相隔三位的是应爻。下三爻按内卦配干支，上三爻按外卦配干支。', guide);

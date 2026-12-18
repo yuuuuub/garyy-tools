@@ -9,7 +9,7 @@ const collection=[
   ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT'],
   ['qr-studio','二维码工坊','给文字和链接生成二维码，支持 PNG 和 SVG。','QR Studio','Turn text into downloadable QR codes.','扫码 链接 二维码 PNG SVG QR'],
   ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS'],
-  ['six-coins','六爻起卦','掷铜钱看卦辞，按日期查六神、旬空与纳甲。','I Ching','Cast coins and explore the six spirits and void branches by date.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦 六兽 空亡 日柱 六神 旬空'],
+  ['six-coins','六爻起卦','掷铜钱看卦辞，查六神、旬空与伏神飞神。','I Ching','Cast coins and explore the six spirits and void branches by date.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦 六兽 空亡 日柱 六神 旬空 伏神 飞神 飞伏'],
   ['bazi-calendar','八字排盘','排四柱、查十神与大运流年，或用八字反查日期。','Four Pillars','Explore the Four Pillars, decade cycles and yearly signs.','算命 生辰 农历 玄学 日主 干支 五行 纳音 反查八字 四柱反查 八字反推 大运 起运 流年 流月 顺排 逆排 dayun liunian 时辰 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','抽牌看正逆位，用关键词练习辨认 78 张塔罗牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 tarot quiz'],
   ['plum-oracle','梅花易数','用两数、时辰或诗句起卦，读体用与动爻。','Plum Blossom','Cast by time, numbers or the length of a verse.','易经 数字 双数 字数起卦 文字起卦 字占 诗词 句占 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
