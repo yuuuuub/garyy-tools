@@ -11,7 +11,7 @@ const collection=[
   ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS'],
   ['six-coins','六爻起卦','掷铜钱看卦辞，逐爻查纳甲、六亲和世应。','I Ching','Cast three coins to explore the I Ching.','易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦'],
   ['bazi-calendar','八字排盘','排四柱、查十神藏干，也可用八字反查日期。','Four Pillars','Calculate your Four Pillars from a birth date.','算命 生辰 农历 玄学 日主 干支 五行 纳音 反查八字 四柱反查 八字反推 时辰 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
-  ['tarot','塔罗手札','从 78 张塔罗牌中抽牌，或查阅正逆位提示。','Tarot Journal','Draw one card or explore a three-card spread.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 tarot'],
+  ['tarot','塔罗手札','抽牌看正逆位，用关键词练习辨认 78 张塔罗牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 tarot quiz'],
   ['plum-oracle','梅花易数','按时间或双数起卦，对照十二时辰的卦象。','Plum Blossom','Compare hexagrams by time or cast with two numbers.','易经 数字 双数 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
   ['sky-wheel','行星星盘','查上升星座、十二宫、行星相位与全年逆行历。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 上升点 天顶 整宫制 宫位 出生星盘 ASC MC 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
   ['zhouyi','周易卦典','查六十四卦原文，逐爻对读两卦，看互错综卦。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻'],

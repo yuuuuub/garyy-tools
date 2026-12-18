@@ -72,7 +72,10 @@ function deal(count) {
       heading.textContent = position + ' · ' + name + '（' + orientation + '）';
       const description = document.createElement('p');
       description.textContent = flipped ? reversed : upright;
-      article.append(heading, description);
+      const terms = document.createElement('div');
+      terms.className = 'terms';
+      terms.textContent = keywords.get(icon);
+      article.append(heading, terms, description);
       article.hidden = false;
       revealed++;
       hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
@@ -92,6 +95,7 @@ function showCard() {
   const [name, icon, upright, reversed, englishName] = packs.all[card.value];
   entry.querySelector('img').src = 'icons/' + icon + '.svg';
   entry.querySelector('h2').textContent = name;
+  entry.querySelector('.terms').textContent = keywords.get(icon);
   entry.querySelector('small').textContent = englishName || '大阿卡纳 · ' + card.value;
   const [up, down] = entry.querySelectorAll('p');
   up.textContent = '正位 · ' + upright;
@@ -114,3 +118,92 @@ single.onclick = () => deal(1);
 triple.onclick = () => deal(3);
 document.querySelector('#shuffle').onclick = () => deal(positions.length);
 deal(1);
+
+// Keep practice independent of the reading and library.
+const scope = document.querySelector('#scope');
+const start = document.querySelector('#start');
+const quiz = document.querySelector('#quiz');
+const progress = document.querySelector('#progress');
+const clue = document.querySelector('#clue');
+const choices = document.querySelector('#choices');
+const answer = document.querySelector('#answer');
+const advance = document.querySelector('#advance');
+let questions, missed, index;
+
+function sample(pool, count) {
+  const copy = pool.slice();
+  return Array.from({length: count}, () => copy.splice(drawIndex(copy.length), 1)[0]);
+}
+
+function practice(cards) {
+  questions = cards;
+  missed = [];
+  index = 0;
+  start.textContent = '重新出题';
+  quiz.hidden = false;
+  ask();
+}
+
+function ask() {
+  const target = questions[index];
+  progress.textContent = '第 ' + (index + 1) + ' / ' + questions.length + ' 题';
+  clue.textContent = keywords.get(target[1]);
+  answer.replaceChildren();
+  choices.replaceChildren();
+  advance.hidden = true;
+  const options = sample(packs[scope.value].filter(c => c !== target), 3);
+  options.splice(drawIndex(4), 0, target);
+  for (const option of options) {
+    const button = document.createElement('button');
+    const image = new Image();
+    image.src = 'icons/' + option[1] + '.svg';
+    image.alt = '';
+    button.append(image, option[0]);
+    choices.append(button);
+    button.onclick = () => {
+      const correct = option === target;
+      if (!correct) missed.push(target);
+      for (const b of choices.children) b.disabled = true;
+      choices.children[options.indexOf(target)].className = 'match';
+      if (!correct) button.className = 'miss';
+      const result = document.createElement('b');
+      result.textContent = (correct ? '答对了 · ' : '本册对应 · ') + target[0];
+      answer.append(result, '正位提示 · ' + target[2]);
+      if (!correct) {
+        const contrast = document.createElement('p');
+        contrast.textContent = '你选的' + option[0] + ' · ' + keywords.get(option[1]);
+        answer.append(contrast);
+      }
+      advance.hidden = false;
+      advance.textContent = index + 1 < questions.length ? '下一题' : '查看结果';
+      advance.onclick = () => {
+        if (++index < questions.length) ask();
+        else finish();
+      };
+      advance.focus({preventScroll:true});
+    };
+  }
+  clue.focus({preventScroll:true});
+}
+
+function finish() {
+  choices.replaceChildren();
+  progress.textContent = '本轮结束';
+  clue.textContent = '答对 ' + (questions.length - missed.length) + ' / ' + questions.length + ' 题';
+  answer.replaceChildren();
+  for (const [name, icon] of missed) {
+    const row = document.createElement('p');
+    row.textContent = name + ' · ' + keywords.get(icon);
+    answer.append(row);
+  }
+  if (!missed.length) answer.textContent = '全部答对了。换个系列再试试吧。';
+  advance.textContent = missed.length ? '复习错题' : '再来五题';
+  advance.onclick = () => practice(missed.length ? sample(missed, missed.length) : sample(packs[scope.value], 5));
+  clue.focus({preventScroll:true});
+}
+
+start.onclick = () => practice(sample(packs[scope.value], 5));
+scope.onchange = () => {
+  quiz.hidden = true;
+  start.textContent = '开始练习';
+};
