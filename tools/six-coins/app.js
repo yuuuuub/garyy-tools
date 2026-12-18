@@ -113,6 +113,7 @@ undo.onclick = () => {
   refresh();
 };
 reset.onclick = () => {
+  readingDate = "";
   historyFaces.length = 0;
   values.length = 0;
   coins.forEach(coin => coin.textContent = '易');
@@ -130,6 +131,17 @@ fetch('iching.json').then(response => response.json()).then(data => {
   progress.textContent = '经文加载失败，请刷新重试。';
 });
 
+// Six spirits adapted from hhszzzz/taibu 4b2a51a, core/liuyao (MIT, TAIBU-LICENSE.txt).
+const spirits = ['青龙','朱雀','勾陈','螣蛇','白虎','玄武'];
+const starts = {甲:0,乙:0,丙:1,丁:1,戊:2,己:3,庚:4,辛:4,壬:5,癸:5};
+const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10);
+let readingDate = '';
+function dayInfo(date) {
+  const lunar = Solar.fromYmd(...date.split('-').map(Number)).getLunar();
+  const pillar = lunar.getDayInGanZhi();
+  return {pillar, xun:lunar.getDayXun(), empty:lunar.getDayXunKong(), start:starts[pillar[0]]};
+}
+
 function showNajia(original, changed) {
   const branches = hex => {
     const bits = Array.from(hex.binary, Number);
@@ -142,8 +154,22 @@ function showNajia(original, changed) {
   section.id = 'najia';
   displayText('h3', '纳甲装卦 · ' + palace.palace + '宫属' + palace.palaceElement + ' · ' + palace.stepName, section);
   displayText('p', '点选一爻看六亲的由来。朱色标出变爻，变爻六亲沿用本卦宫五行。', section).className = 'note';
+  const controls = displayText('fieldset', '', section);
+  const label = displayText('label', '起卦日期 · 北京时间', controls);
+  const date = displayText('input', '', label);
+  date.type = 'date';
+  date.id = 'readingDate';
+  date.min = '1901-01-01';
+  date.max = '2099-12-31';
+  date.required = true;
+  date.value = readingDate || today();
+  const now = displayText('button', '今天', controls);
+  const calendar = displayText('p', '', section);
+  calendar.id = 'dayInfo';
+  calendar.setAttribute('role','status');
+  let day, selected;
   const header = displayText('div', '', section);
-  for (const label of ['爻位','世应','纳甲','六亲','变爻']) displayText('span', label, header);
+  for (const label of ['爻位','世应','六神','纳甲','六亲','变爻']) displayText('span', label, header);
   const rows = displayText('div', '', section);
   rows.id = 'najiaRows';
   const detail = displayText('p', '', section);
@@ -155,12 +181,20 @@ function showNajia(original, changed) {
     const kin = Najia.relativeOf(palace.palaceElement, pair[1]);
     return {text:pair + element, kin, reason:pair[1] + '属' + element + '，' + relations[kin] + '，故为' + kin};
   };
+  const isEmpty = pair => day && day.empty.includes(pair[1]);
+  const spirit = i => day ? spirits[(day.start + i) % 6] : '—';
   function choose(i) {
+    selected = i;
     for (const row of rows.children) row.setAttribute('aria-pressed', String(Number(row.value) === i));
     const role = i+1 === palace.shi ? '（世爻）' : i+1 === palace.ying ? '（应爻）' : '';
     const moving = original.binary[i] !== changed.binary[i];
     detail.textContent = positions[i] + role + ' · ' + describe(base[i]).reason + '。' +
       (moving ? '动而化' + target[i] + '，' + describe(target[i]).reason + '。' : '');
+    if (day) {
+      detail.textContent += day.pillar[0] + '日起' + spirit(0) + '，此爻临' + spirit(i) + '。' +
+        '本爻' + base[i][1] + (isEmpty(base[i]) ? '逢旬空' : '不空') +
+        (moving ? '，变爻' + target[i][1] + (isEmpty(target[i]) ? '逢旬空' : '不空') : '') + '。';
+    }
   }
   for (let i=5; i>=0; i--) {
     const row = displayText('button', '', rows);
@@ -171,19 +205,47 @@ function showNajia(original, changed) {
     const role = i+1 === palace.shi ? '世' : i+1 === palace.ying ? '应' : '·';
     displayText('span', positions[i], row);
     displayText('b', role, row);
-    displayText('span', from.text, row);
+    displayText('span', '', row).className = 'spirit';
+    displayText('span', from.text, row).className = 'branch';
     displayText('span', from.kin, row);
     const after = displayText('span', moving ? to.text : '—', row);
     if (moving) {
-      after.className = 'moving';
+      after.className = 'moving change';
       displayText('small', to.kin, after);
     }
     row.onclick = () => choose(i);
   }
   const first = values.findIndex(v => v === 6 || v === 9);
-  choose(first < 0 ? palace.shi - 1 : first);
+  selected = first < 0 ? palace.shi - 1 : first;
+  function updateDay() {
+    day = null;
+    if (!date.validity.valid) {
+      calendar.textContent = '请选择 1901 至 2099 年的有效日期。';
+    } else if (typeof Solar === 'undefined') {
+      calendar.textContent = '历法未加载，请刷新后再查六神与旬空。';
+    } else {
+      readingDate = date.value;
+      day = dayInfo(readingDate);
+      calendar.textContent = day.pillar + '日 · ' + day.xun + '旬 · ' + day.empty + '空';
+    }
+    for (const row of rows.children) {
+      const i = Number(row.value);
+      row.querySelector('.spirit').textContent = spirit(i);
+      row.querySelectorAll('.void').forEach(mark => mark.remove());
+      const mark = cell => { displayText('small', '空', cell).className = 'void'; };
+      if (isEmpty(base[i])) mark(row.querySelector('.branch'));
+      const change = row.querySelector('.change');
+      if (change && isEmpty(target[i])) mark(change);
+    }
+    choose(selected);
+  }
+  date.oninput = updateDay;
+  now.onclick = () => { date.value = today(); updateDay(); };
+  updateDay();
   const guide = displayText('details', '', section);
   displayText('summary', '怎样读纳甲表', guide);
+  displayText('p', '日期按北京时间零点换日，改日期不会重掷。六神从初爻向上排，甲乙日起青龙、丙丁朱雀、戊勾陈、己螣蛇、庚辛白虎、壬癸玄武，依次循环。', guide);
+  displayText('p', '十天为一旬，十个天干依次配十二地支，余下两支称旬空。例如甲子旬从甲子到癸酉，戌亥为空。表中本爻和变爻各按自己的地支标“空”。', guide);
   displayText('p', '按京房八宫法，先找本卦所在的卦宫。世爻由卦在宫中的次序决定，与它相隔三位的是应爻。下三爻按内卦配干支，上三爻按外卦配干支。', guide);
   displayText('p', '以本宫五行为“我”，用每爻地支的五行与它对照。同我为兄弟，生我为父母，我生为子孙，我克为妻财，克我为官鬼。这里展示的是传统分类，不据此判断吉凶。', guide);
 }
