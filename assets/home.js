@@ -13,7 +13,7 @@ const collection=[
   ['bazi-calendar','八字排盘','排四柱、查十神与大运流年，或用八字反查日期。','Four Pillars','Explore the Four Pillars, decade cycles and yearly signs.','算命 生辰 农历 玄学 日主 干支 五行 纳音 反查八字 四柱反查 八字反推 大运 起运 流年 流月 顺排 逆排 dayun liunian 时辰 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印'],
   ['tarot','塔罗手札','抽牌看正逆位，用关键词练习辨认 78 张塔罗牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 tarot quiz'],
   ['plum-oracle','梅花易数','用两数、时辰或诗句起卦，读体用与动爻。','Plum Blossom','Cast by time, numbers or the length of a verse.','易经 数字 双数 字数起卦 文字起卦 字占 诗词 句占 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
-  ['sky-wheel','行星星盘','查上升星座、十二宫、行星相位与全年逆行历。','Planet Wheel','Explore zodiac positions and planetary aspects.','星盘 占星 星象 星座 黄道 行星 相位 天文 上升点 天顶 整宫制 宫位 出生星盘 ASC MC 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
+  ['sky-wheel','行星星盘','看上升星座、十二宫和逆行历，对照双盘相位。','Planet Wheel','Compare planetary aspects across two charts or explore retrogrades.','星盘 占星 星象 星座 黄道 行星 相位 天文 上升点 天顶 整宫制 宫位 出生星盘 双盘相位 比较盘 合盘 行运盘 相位对照 synastry transit ASC MC 逆行 水逆 水星 金星 火星 木星 土星 天王星 海王星 冥王星 顺行 retrograde astrology'],
   ['zhouyi','周易卦典','查六十四卦原文，逐爻对读两卦，看互错综卦。','I Ching Library','Search all 64 hexagrams and change individual lines.','易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻'],
   ['ziwei','紫微斗数','排十二宫，查三方四正，追踪宫干四化的来去。','Zi Wei Dou Shu','Trace the four transformations across all twelve palaces.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 宫干飞化 飞星 飞入 飞出 自化 化禄 化权 化科 化忌 玄学 ziwei 星盘'],
   ['moon','月相历','逐日看月亮盈亏，查朔、望与上下弦的时刻。','Moon Calendar','Explore lunar phases and exact quarter times.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 天文 moon phase'],

@@ -134,16 +134,21 @@ function separation(first, second) {
   return Math.min(gap, 360 - gap);
 }
 
+function findAspect(a,b,orb) {
+  const angle = separation(a.longitude,b.longitude);
+  for (const [target,name] of aspects) {
+    const deviation = Math.abs(angle-target);
+    if (deviation <= orb) return {a,b,angle,name,deviation};
+  }
+}
+
 function currentAspects() {
   const pairs = [];
   for (const a of positions) {
     for (const b of positions.slice(a.index + 1)) {
       if (selected !== null && selected !== a.index && selected !== b.index) continue;
-      const angle = separation(a.longitude, b.longitude);
-      for (const [target, name] of aspects) {
-        const deviation = Math.abs(angle - target);
-        if (deviation <= 5) pairs.push({a, b, angle, name, deviation});
-      }
+      const pair = findAspect(a,b,5);
+      if (pair) pairs.push(pair);
     }
   }
   return pairs.sort((a, b) => a.deviation - b.deviation);
@@ -216,15 +221,19 @@ function refresh() {
   }
 }
 
+function atInstant(instant) {
+  return bodies.map(([key,name],index) => {
+    const vector = Astronomy.GeoVector(key,instant,true);
+    const longitude = Astronomy.Ecliptic(vector).elon;
+    return {index,name,longitude};
+  });
+}
+
 function calculate() {
   if (!form.reportValidity()) return;
   const instant = new Date(dateField.value + 'T' + timeField.value + '+08:00');
   try {
-    positions = bodies.map(([key,name],index) => {
-      const vector = Astronomy.GeoVector(key,instant,true);
-      const longitude = Astronomy.Ecliptic(vector).elon;
-      return {index, name, longitude};
-    });
+    positions = atInstant(instant);
     axes=city.value ? chartAxes(instant,Number(lat.value),Number(lon.value)) : null;
     renderHouses();
     const buttons = byId('bodies');
@@ -244,6 +253,7 @@ function calculate() {
     }
     refresh();
     showMotion(instant);
+    if (comparisonPositions) renderComparison();
     byId('before').disabled = dateField.value === dateField.min;
     byId('after').disabled = dateField.value === dateField.max;
     byId('status').textContent = dateField.value + ' ' + timeField.value + ' · 北京时间';
@@ -369,4 +379,80 @@ function showMotion(instant) {
 
 byId('prior').onclick=()=>changeYear(-1);
 byId('later').onclick=()=>changeYear(1);
+
+// Keep the second chart in memory until edited or cleared.
+const other = byId('other');
+const firstBody = byId('firstBody'), secondBody = byId('secondBody'), orb = byId('orb');
+const otherDate = byId('otherDate'), otherTime = byId('otherTime');
+let comparisonPositions = null;
+for (const filter of [firstBody,secondBody]) {
+  filter.add(new Option('全部天体',''));
+  bodies.forEach(([,name],index)=>filter.add(new Option(name,index)));
+  filter.onchange = renderComparison;
+}
+orb.onchange = renderComparison;
+byId('compareLink').onclick = () => { byId('compare').open = true; };
+function clearComparison() {
+  comparisonPositions = null;
+  byId('comparison').hidden = true;
+  byId('crossPairs').replaceChildren();
+  byId('dates').replaceChildren();
+  byId('pairCount').textContent = '';
+}
+other.oninput = clearComparison;
+other.onreset = () => {
+  clearComparison();
+  firstBody.value = secondBody.value = '';
+  orb.value = '5';
+};
+other.onsubmit = event => {
+  event.preventDefault();
+  comparisonPositions = atInstant(new Date(otherDate.value+'T'+otherTime.value+'+08:00'));
+  renderComparison();
+};
+byId('compareNow').onclick = () => {
+  [otherDate.value,otherTime.value] = Motion.local(Date.now()).split(' ');
+  other.requestSubmit();
+};
+
+function renderComparison() {
+  if (!comparisonPositions) return;
+  const pick = (list,filter) => filter.value === '' ? list : [list[Number(filter.value)]];
+  const left = pick(positions,firstBody);
+  const right = pick(comparisonPositions,secondBody);
+  const matches = [];
+  for (const a of left) {
+    for (const b of right) {
+      const pair = findAspect(a,b,Number(orb.value));
+      if (pair) matches.push(pair);
+    }
+  }
+  matches.sort((a,b)=>a.deviation-b.deviation);
+  const dates = byId('dates');
+  dates.replaceChildren();
+  for (const [title,date,time] of [['甲',dateField,timeField],['乙',otherDate,otherTime]]) {
+    const tag = document.createElement('span');
+    tag.textContent = title+' · '+date.value+' '+time.value;
+    dates.append(tag);
+  }
+  const count = left.length*right.length;
+  const list = byId('crossPairs');
+  list.replaceChildren();
+  byId('pairCount').textContent = '对照 '+count+' 组，符合 '+matches.length+' 组。'+
+    (matches.length ? '左为甲盘，右为乙盘。' : '可切换天体或放宽偏差。');
+  function cell(title,text) {
+    const node = document.createElement('span');
+    const strong = document.createElement('b');
+    strong.textContent = title;
+    node.append(strong,text);
+    return node;
+  }
+  for (const {a,b,name,angle,deviation} of matches) {
+    const row = document.createElement('div');
+    row.append(cell(a.name,zodiac(a.longitude)),cell(name+' '+angle.toFixed(2)+'°','偏差 '+deviation.toFixed(2)+'°'),cell(b.name,zodiac(b.longitude)));
+    list.append(row);
+  }
+  byId('comparison').hidden = false;
+}
+
 now();
