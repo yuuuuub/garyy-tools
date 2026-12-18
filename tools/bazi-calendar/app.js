@@ -69,6 +69,7 @@ function calculate() {
   });
   document.querySelector('#master').textContent = '日主为' + chart.getDayGan() + chart.getDayWuXing()[0] + '。每柱从上到下依次为干支、五行和纳音。';
   renderRelations(chart, keys, labels);
+  prepareCycles(chart);
   feedback.textContent = '';
   reading.hidden = false;
 }
@@ -168,7 +169,83 @@ function renderRelations(chart, keys, labels) {
 form.onreset = () => {
   reading.hidden = true;
   result = '';
+  clearCycles();
   for (const node of [pillars, matrix, stems, feedback, ...reading.querySelectorAll('#lunarDate,#master,#explain>*')]) {
     node.replaceChildren();
   }
 };
+
+const cycles = document.querySelector('#cycles');
+const direction = document.querySelector('#direction');
+const onset = document.querySelector('#onset');
+const decades = document.querySelector('#decades');
+const annual = document.querySelector('#annual');
+const monthly = document.querySelector('#monthly');
+const yearTitle = document.querySelector('#yearTitle');
+const monthTitle = document.querySelector('#monthTitle');
+const terms = '立春 惊蛰 清明 立夏 芒种 小暑 立秋 白露 寒露 立冬 大雪 小寒'.split(' ');
+
+function clearCycles() {
+  cycles.ontoggle = null;
+  direction.onclick = null;
+  cycles.open = false;
+  for (const node of [onset, decades, annual, monthly, yearTitle, monthTitle]) node.replaceChildren();
+}
+
+function prepareCycles(chart) {
+  clearCycles();
+  cycles.ontoggle = () => {
+    if (!cycles.open || decades.childElementCount) return;
+    direction.onclick = event => {
+      const button = event.target.closest('button');
+      if (button && button.getAttribute('aria-pressed') !== 'true') render(button.value);
+    };
+    render('forward');
+  };
+
+  function cell(label, pair, clickable) {
+    const box = document.createElement(clickable ? 'button' : 'div');
+    const name = document.createElement('strong');
+    const relation = document.createElement('small');
+    name.textContent = pair;
+    relation.textContent = LunarUtil.SHI_SHEN[chart.getDayGan() + pair[0]];
+    box.append(label, name, relation);
+    return box;
+  }
+
+  function choices(group, items, label, change) {
+    group.replaceChildren();
+    for (const item of items) {
+      const button = cell(label(item), item.getGanZhi(), true);
+      button.onclick = () => {
+        for (const sibling of group.children) sibling.setAttribute('aria-pressed', sibling === button);
+        change(item);
+      };
+      group.append(button);
+    }
+    group.firstElementChild.click();
+  }
+
+  function showYear(year) {
+    monthTitle.textContent = year.getYear() + ' ' + year.getGanZhi() + '年 · 节令月';
+    monthly.replaceChildren(...year.getLiuYue().map((month, i) => cell(terms[i], month.getGanZhi(), false)));
+  }
+
+  function showDecade(decade) {
+    yearTitle.textContent = decade.getGanZhi() + '大运 · 十个流年';
+    choices(annual, decade.getLiuNian(), y => String(y.getYear()), showYear);
+  }
+
+  function render(order) {
+    for (const b of direction.children) b.setAttribute('aria-pressed', b.value === order);
+    // getYun accepts the traditional gender parameter. Map direction using the exact year stem.
+    const yang = chart.getLunar().getYearGanIndexExact() % 2 === 0;
+    const forward = order === 'forward';
+    const yun = chart.getYun(Number(forward === yang), 2);
+    const jie = forward ? chart.getLunar().getNextJie() : chart.getLunar().getPrevJie();
+    const title = document.createElement('strong');
+    title.textContent = yun.getStartSolar().toYmdHms().slice(0,16) + ' 起运';
+    onset.replaceChildren(title, '月柱 ' + chart.getMonth() + (forward ? ' 顺排 · 下一节 ' : ' 逆排 · 上一节 ') + jie.getName());
+    choices(decades, yun.getDaYun(9).slice(1), d => d.getStartYear() + '–' + d.getEndYear(), showDecade);
+  }
+}
