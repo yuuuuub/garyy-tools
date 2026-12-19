@@ -69,6 +69,7 @@ function calculate() {
   });
   document.querySelector('#master').textContent = '日主为' + chart.getDayGan() + chart.getDayWuXing()[0] + '。每柱从上到下依次为干支、五行和纳音。';
   renderRelations(chart, keys, labels);
+  prepareGrowth(chart.getDayGan(), pairs);
   prepareCycles(chart);
   feedback.textContent = '';
   reading.hidden = false;
@@ -170,6 +171,7 @@ form.onreset = () => {
   reading.hidden = true;
   result = '';
   clearCycles();
+  clearGrowth();
   for (const node of [pillars, matrix, stems, feedback, ...reading.querySelectorAll('#lunarDate,#master,#explain>*')]) {
     node.replaceChildren();
   }
@@ -248,4 +250,64 @@ function prepareCycles(chart) {
     onset.replaceChildren(title, '月柱 ' + chart.getMonth() + (forward ? ' 顺排 · 下一节 ' : ' 逆排 · 上一节 ') + jie.getName());
     choices(decades, yun.getDaYun(9).slice(1), d => d.getStartYear() + '–' + d.getEndYear(), showDecade);
   }
+}
+
+const growth = document.querySelector('#growth');
+const growthStem = document.querySelector('#growthStem');
+const toMaster = document.querySelector('#toMaster');
+const growthInfo = document.querySelector('#growthInfo');
+const stages = document.querySelector('#stages');
+
+function clearGrowth() {
+  growth.open = false;
+  growth.ontoggle = growthStem.onchange = toMaster.onclick = null;
+  for (const node of [growthStem, growthInfo, stages]) node.replaceChildren();
+}
+
+function prepareGrowth(master, pairs) {
+  const branches = LunarUtil.ZHI.slice(1);
+  growthStem.replaceChildren();
+  for (const stem of LunarUtil.GAN.slice(1)) {
+    growthStem.add(new Option(stem === master ? stem + ' · 日主' : stem, stem));
+  }
+  growthStem.value = master;
+  function render() {
+    const stem = growthStem.value;
+    // Invert 6tail lunar-javascript 1.7.9 EightChar._getDiShi (MIT)
+    // to list branches in stage order, starting at 长生.
+    const step = polarity(stem) === '阳' ? 1 : -1;
+    const offset = LunarUtil.CHANG_SHENG_OFFSET[stem];
+    const at = i => branches[((i - offset) * step + 12) % 12];
+    toMaster.disabled = stem === master;
+    const summary = [];
+    stages.replaceChildren();
+    LunarUtil.CHANG_SHENG.forEach((stage, i) => {
+      const branch = at(i);
+      const cell = document.createElement('li');
+      const sign = document.createElement('strong');
+      sign.textContent = branch;
+      const marks = document.createElement('small');
+      const hits = [];
+      pairs.forEach((pair, j) => {
+        if (pair[1] !== branch) return;
+        const label = '年月日时'[j];
+        hits.push(label);
+        summary[j] = label + '支' + branch + '为' + stage;
+      });
+      marks.textContent = hits.join('');
+      if (hits.length) cell.className = 'present';
+      cell.append(stage, sign, marks);
+      stages.append(cell);
+    });
+    growthInfo.textContent = describe(stem) + '长生在' + at(0) +
+      (step === 1 ? '，顺排。' : '，逆排。') + summary.join('，') + '。';
+  }
+  growthStem.onchange = render;
+  toMaster.onclick = () => {
+    growthStem.value = master;
+    render();
+    growthStem.focus({preventScroll:true});
+  };
+  growth.ontoggle = () => { if (growth.open) render(); };
+  if (growth.open) render();
 }
