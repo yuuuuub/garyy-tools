@@ -1,6 +1,6 @@
-const CACHE='garyy-tools-paper-v39';
+const CACHE='garyy-tools-paper-v40';
 const OFFLINE='/offline.html';
-const SHELL=['/','/assets/kit.js','/assets/mark.svg','/assets/paper.css','/assets/home.css?v=11','/assets/home.js?v=45','/assets/lake-small.webp',OFFLINE,
+const SHELL=['/','/assets/kit.js','/assets/mark.svg','/assets/paper.css','/assets/home.css?v=11','/assets/home.js?v=46','/assets/lake-small.webp',OFFLINE,
   ...['xunwu','invoice-organizer','lifepath-kline','astrological','ai-tool-nav','qr-studio','photo-palette','six-coins','bazi-calendar','tarot','plum-oracle','sky-wheel','zhouyi','ziwei','moon','hou','nine-stars','mansions','xiaoliuren','solar-time','qimen','almanac','eclipses'].map(s=>'/assets/'+s+'.svg')];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>path.endsWith('.svg')||path.endsWith('.webp')?new Request(new URL(path,self.location),{cache:'force-cache'}):path))).then(()=>self.skipWaiting()));

@@ -66,6 +66,52 @@ branches.forEach((name, i) => {
   hour.add(new Option(name + '时 ' + range, i+1));
 });
 
+// TaiBu Core classifier_pair, 4b2a51a (MIT, see TAIBU-LICENSE.txt).
+const cueGroups = {
+  天气:'晴离 雨坎 风巽 雷震 云乾',
+  动物:'马乾 羊兑 雉离 龙震 鸡巽 猪坎 狗艮 牛坤 鱼坎 龟离 蟹离 鼠艮',
+  器物与草木:'镜乾 刀兑 文书离 竹震 百草巽 蒺藜坎 门艮 书坤 车震 绳巽 乐器震 布坤',
+  颜色:'红离 黑坎 白兑 青震 绿巽 黄坤',
+  形状:'圆乾 方坤'
+};
+const cueMap = new Map();
+const sky = byId('sky'), earth = byId('earth'), sceneHour = byId('sceneHour');
+let scenes = false;
+sky.add(new Option('先见', ''));
+for (const [label, items] of Object.entries(cueGroups)) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  for (const item of items.split(' ')) {
+    const name = item.slice(0,-1);
+    cueMap.set(name, '乾兑离震巽坎艮坤'.indexOf(item.slice(-1)) + 1);
+    group.append(new Option(name, name));
+  }
+  sky.append(group);
+}
+earth.append(...Array.from(sky.children, node => node.cloneNode(true)));
+earth.options[0].textContent = '后见';
+sceneHour.append(...Array.from(hour.options, node => node.cloneNode(true)));
+function previewScenes() {
+  for (const field of [sky, earth]) {
+    const n = cueMap.get(field.value);
+    byId(field.id + 'Sign').textContent = n ? '☰☱☲☳☴☵☶☷'[n-1] + ' 乾兑离震巽坎艮坤'[n] + ' · ' + n : '待选';
+  }
+  byId('swap').disabled = !sky.value || !earth.value || sky.value === earth.value;
+}
+sky.onchange = earth.onchange = previewScenes;
+byId('swap').onclick = () => {
+  [sky.value, earth.value] = [earth.value, sky.value];
+  previewScenes();
+  if (sceneHour.value) form.requestSubmit();
+  else clearReading();
+};
+function sceneNumbers() {
+  const first = cueMap.get(sky.value), second = cueMap.get(earth.value);
+  const h = Number(sceneHour.value);
+  return {first, second, source:'先见' + sky.value + ' · 后见' + earth.value + ' · ' + branches[h-1] + '时',
+    steps:'', total:first + second + h};
+}
+
 function setNow() {
   const bj = new Date(Date.now() + 8*3600000);
   date.value = bj.toISOString().slice(0,10);
@@ -130,19 +176,23 @@ function preview() {
 verseInput.oninput = preview;
 
 function switchMode(mode) {
+  scenes = mode === 'cues';
+  byId('scenes').hidden = byId('scenes').disabled = !scenes;
+  if (scenes) {
+    if (!sceneHour.value) sceneHour.value = Math.floor((new Date(Date.now()+8*3600000).getUTCHours()+1)/2)%12+1;
+    previewScenes();
+  }
   timed = mode === 'calendar';
   written = mode === 'words';
   if (timed) loadCalendar();
   syncControls();
   clearReading();
-  byId('numbers').setAttribute('aria-pressed', !timed && !written);
-  byId('words').setAttribute('aria-pressed', written);
+  for (const button of byId('modes').children) button.setAttribute('aria-pressed', button.id === mode);
   byId('written').hidden = byId('written').disabled = !written;
-  byId('calendar').setAttribute('aria-pressed', timed);
-  byId('numeric').hidden = byId('numeric').disabled = timed || written;
+  byId('numeric').hidden = byId('numeric').disabled = timed || written || scenes;
   byId('timed').hidden = byId('timed').disabled = !timed;
   byId('now').hidden = !timed;
-  byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : '试用示例';
+  byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : scenes ? '雨竹示例' : '试用示例';
   if (timed && !date.value && !hour.value) setNow();
 }
 
@@ -219,14 +269,14 @@ function calculate(event) {
     verseInput.focus();
     return;
   }
-  const {first,second,source,steps} = timed ? timeNumbers() : written ? words : {
+  const {first,second,source,steps,total:cueTotal} = scenes ? sceneNumbers() : timed ? timeNumbers() : written ? words : {
     first:Number(form.elements.upper.value), second:Number(form.elements.lower.value), source:'', steps:''
   };
   if (!first || !second) {
     status.textContent = '请输入两个大于零的整数。';
     return;
   }
-  const total = timed ? second : first + second;
+  const total = scenes ? cueTotal : timed ? second : first + second;
   const {upper,lower,moving,original,inner,changed} = derive(first,second,total);
   byId('source').hidden = !source;
   byId('compare').hidden = !timed;
@@ -240,7 +290,7 @@ function calculate(event) {
   addFigure('互卦', inner);
   addFigure('变卦', changed);
   byId('math').textContent = steps + first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
-    '。' + (timed ? '动爻取数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
+    '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed ? '动爻取数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
   byId('relation').textContent = '体卦 · ' + describe(body) + '　用卦 · ' + describe(use);
   byId('moving').textContent = original.name.zh_hans + '卦 · ' + line.label.zh_hans;
   byId('verse').textContent = line.text.zh_hans;
@@ -256,11 +306,17 @@ function calculate(event) {
 form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = () => {
+  setTimeout(previewScenes, 0);
   clearReading();
   split.replaceChildren();
 };
 byId('example').onclick = () => {
-  if (written) {
+  if (scenes) {
+    sky.value = '雨';
+    earth.value = '竹';
+    sceneHour.value = '3';
+    previewScenes();
+  } else if (written) {
     verseInput.value = '大江东去，\n浪淘尽。';
     preview();
   } else if (timed) {
