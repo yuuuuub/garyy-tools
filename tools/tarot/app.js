@@ -91,6 +91,19 @@ function deal(count) {
         library.scrollIntoView({block:'nearest'});
       };
       article.append(heading, terms, description, more);
+      if (minor.includes(drawn)) {
+        const compare = document.createElement('button');
+        compare.textContent = '同阶对读 ↓';
+        compare.setAttribute('aria-label', '对读' + name + '与其他花色');
+        compare.onclick = () => {
+          rank.value = icon.split('-')[1];
+          parallel.open = true;
+          renderRank(flipped);
+          rank.focus({preventScroll:true});
+          parallel.scrollIntoView({block:'start'});
+        };
+        article.append(compare);
+      }
       article.hidden = false;
       revealed++;
       hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
@@ -223,3 +236,64 @@ scope.onchange = () => {
   quiz.hidden = true;
   start.textContent = '开始练习';
 };
+
+// The rank suffixes follow Corpora's tarot_interpretations (CC0, see footer).
+const parallel = document.querySelector('#parallel');
+const rank = document.querySelector('#rank');
+const quartet = document.querySelector('#quartet');
+const uprightButton = document.querySelector('#upright');
+const reversedButton = document.querySelector('#reversed');
+const lenses = {
+  1:'同一个开端，分别需要怎样的热情、感受、想法和资源？',
+  2:'面对两个方向，你在权衡什么？哪张牌像你做选择时的样子？',
+  3:'有了第三方的加入，哪件事变得容易，哪件事反而复杂了？',
+  4:'停在原处时，你感到安稳、满足，还是受限？',
+  5:'遇到分歧或失落时，四张牌各提醒你留意什么？',
+  6:'回想一次转机，谁给了你帮助？你又给了谁回应？',
+  7:'遇到考验，什么时候适合坚持，什么时候适合换个办法？',
+  8:'事情正在加速，还是原地打转？你能改变哪一个环节？',
+  9:'走到这一步，有哪些积累让你安心，哪些让你疲惫？',
+  10:'一段历程即将收尾，什么值得留下，什么可以放下？',
+  page:'带着初学者的好奇，你想先问一个什么问题？',
+  knight:'准备出发时，你习惯先行动、听感受、理清思路，还是排好计划？',
+  queen:'照顾自己或他人时，你最常用哪种方式？',
+  king:'承担责任时，你如何在愿景、情绪、判断与实际条件之间取舍？'
+};
+const ranks = new Map();
+for (const item of minor) {
+  const key = item[1].split('-')[1];
+  if (!ranks.has(key)) {
+    ranks.set(key, []);
+    rank.add(new Option(item[0].slice(2), key));
+  }
+  ranks.get(key).push(item);
+}
+let reverseRank = false;
+function renderRank(reverse) {
+  reverseRank = reverse;
+  uprightButton.setAttribute('aria-pressed', String(!reverse));
+  reversedButton.setAttribute('aria-pressed', String(reverse));
+  document.querySelector('#lens').textContent = lenses[rank.value];
+  quartet.replaceChildren();
+  for (const [name, icon, up, down] of ranks.get(rank.value)) {
+    const item = document.createElement('article');
+    const image = new Image();
+    image.src = 'icons/' + icon + '.svg';
+    image.alt = '';
+    if (reverse) image.className = 'reversed';
+    const title = document.createElement('h2');
+    title.textContent = name;
+    const terms = document.createElement('small');
+    terms.textContent = keywords.get(icon);
+    const prompt = document.createElement('p');
+    prompt.textContent = reverse ? down : up;
+    item.append(image, title, terms, prompt);
+    quartet.append(item);
+  }
+}
+parallel.ontoggle = () => {
+  if (parallel.open && !quartet.childElementCount) renderRank(false);
+};
+rank.onchange = () => renderRank(reverseRank);
+uprightButton.onclick = () => renderRank(false);
+reversedButton.onclick = () => renderRank(true);
