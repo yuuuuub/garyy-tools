@@ -56,6 +56,7 @@ function calculate() {
   const keys = ['Year', 'Month', 'Day', 'Time'];
   const labels = ['年柱', '月柱', '日柱', '时柱'];
   const pairs = keys.map(key => chart['get' + key]());
+  markDaySlot(hour * 60 + minute);
   result = pairs.join(' ');
   pillars.replaceChildren();
   keys.forEach((key, index) => {
@@ -172,6 +173,8 @@ form.onreset = () => {
   result = '';
   clearCycles();
   clearGrowth();
+  clearDayView();
+  dayView.open = false;
   for (const node of [pillars, matrix, stems, feedback, ...reading.querySelectorAll('#lunarDate,#master,#explain>*')]) {
     node.replaceChildren();
   }
@@ -311,3 +314,90 @@ function prepareGrowth(master, pairs) {
   growth.ontoggle = () => { if (growth.open) render(); };
   if (growth.open) render();
 }
+
+// Use the same 6tail EightChar calculation and Beijing minute precision as the main form.
+const dayView = document.querySelector('#dayView');
+const dayRows = document.querySelector('#dayRows');
+const dayReport = document.querySelector('#dayReport');
+const sectField = document.querySelector('#sect');
+const dayKey = () => dateField.value + '/' + sectField.value;
+
+function clearDayView() {
+  dayRows.replaceChildren();
+  dayRows.dataset.key = '';
+  dayReport.textContent = '';
+}
+
+function markDaySlot(minute) {
+  if (dayRows.dataset.key !== dayKey()) return clearDayView();
+  for (const row of dayRows.children) {
+    row.setAttribute('aria-pressed', minute >= +row.dataset.from && minute <= +row.dataset.to);
+  }
+}
+
+function daySlots(date, sect) {
+  const parts = date.split('-').map(Number);
+  function at(m) {
+    const chart = Solar.fromYmdHms(...parts, Math.floor(m/60), m%60, 0).getLunar().getEightChar();
+    chart.setSect(sect);
+    return [chart.getYear(),chart.getMonth(),chart.getDay(),chart.getTime()];
+  }
+  const slots = [];
+  for (let i=0; i<=12; i++) {
+    const from = Math.max(0,i*120-60), to = Math.min(1439,i*120+59);
+    const first = at(from), last = at(to);
+    // Within one double hour at most one solar term can change the year/month.
+    if (first.join('') === last.join('')) {
+      slots.push({from,to,pairs:first});
+    } else {
+      let lo = from, hi = to;
+      while (hi-lo > 1) {
+        const mid = Math.floor((lo+hi)/2);
+        if (at(mid).join('') === first.join('')) lo = mid;
+        else hi = mid;
+      }
+      slots.push({from,to:lo,pairs:first}, {from:hi,to,pairs:last,term:true});
+    }
+  }
+  return slots;
+}
+
+function renderDayView() {
+  if (!dateField.reportValidity()) return;
+  const slots = daySlots(dateField.value, Number(sectField.value));
+  clearDayView();
+  dayRows.dataset.key = dayKey();
+  dayReport.textContent = dateField.value + ' · ' + slots.length + ' 个时段。四柱依次为年、月、日、时。点选一行，按起始分钟排盘。';
+  for (const {from,to,pairs,term} of slots) {
+    const row = document.createElement('button');
+    row.dataset.from = from;
+    row.dataset.to = to;
+    const stamp = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = (from===0 ? '早子' : from===1380 ? '晚子' : pairs[3][1]) + '时' + (term ? ' · 交节后' : '');
+    stamp.append(name, minuteText(from)+'–'+minuteText(to));
+    row.append(stamp);
+    for (const pair of pairs) {
+      const text = document.createElement('b');
+      text.textContent = pair;
+      row.append(text);
+    }
+    row.onclick = () => {
+      timeField.value = minuteText(from);
+      calculate();
+      reading.scrollIntoView({block:'start'});
+    };
+    dayRows.append(row);
+  }
+  markDaySlot(timeField.valueAsNumber/60000);
+}
+
+form.addEventListener('input', () => markDaySlot(timeField.valueAsNumber/60000));
+document.querySelector('#dayGo').onclick = () => {
+  if (dateField.reportValidity()) withCalendar(renderDayView);
+};
+dayView.ontoggle = () => {
+  if (dayView.open && dateField.value && dateField.validity.valid && !dayRows.childElementCount) {
+    withCalendar(renderDayView);
+  }
+};
