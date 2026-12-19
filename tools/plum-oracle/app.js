@@ -192,7 +192,7 @@ function switchMode(mode) {
   byId('numeric').hidden = byId('numeric').disabled = timed || written || scenes;
   byId('timed').hidden = byId('timed').disabled = !timed;
   byId('now').hidden = !timed;
-  byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : scenes ? '雨竹示例' : '试用示例';
+  byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : scenes ? '雨竹示例' : third.value ? '三数示例' : '双数示例';
   if (timed && !date.value && !hour.value) setNow();
 }
 
@@ -256,6 +256,25 @@ function compareHours(first) {
   });
 }
 
+const third = byId('third');
+third.oninput = () => { byId('example').textContent = third.value ? '三数示例' : '双数示例'; };
+function compareChanges(first, second, moving) {
+  const grid = byId('variants');
+  grid.replaceChildren();
+  for (let i=1; i<=6; i++) {
+    const {original, changed} = derive(first,second,i);
+    const link = document.createElement('a');
+    link.href = '../zhouyi/#gua-' + changed.number;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const name = document.createElement('strong');
+    name.textContent = changed.name.zh_hans + '卦';
+    link.append(original.lines[i-1].label.zh_hans + '动', name);
+    if (i === moving) link.setAttribute('aria-current','true');
+    grid.append(link);
+  }
+}
+
 function calculate(event) {
   event.preventDefault();
   clearReading();
@@ -276,8 +295,18 @@ function calculate(event) {
     status.textContent = '请输入两个大于零的整数。';
     return;
   }
-  const total = scenes ? cueTotal : timed ? second : first + second;
+  // TaiBu Core number_triplet (MIT): only the third value sets the changing line.
+  const numeric = !timed && !written && !scenes;
+  const triplet = numeric && third.value !== '';
+  if (triplet && !Number(third.value)) {
+    status.textContent = '动爻数须大于零，或留空使用双数法。';
+    third.focus();
+    return;
+  }
+  const total = scenes ? cueTotal : timed ? second : triplet ? Number(third.value) : first + second;
   const {upper,lower,moving,original,inner,changed} = derive(first,second,total);
+  byId('alternates').hidden = !numeric;
+  if (numeric) compareChanges(first,second,moving);
   byId('source').hidden = !source;
   byId('compare').hidden = !timed;
   byId('source').textContent = source;
@@ -290,7 +319,7 @@ function calculate(event) {
   addFigure('互卦', inner);
   addFigure('变卦', changed);
   byId('math').textContent = steps + first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
-    '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed ? '动爻取数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
+    '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed ? '动爻取数 ' : triplet ? '三数法取第三数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
   byId('relation').textContent = '体卦 · ' + describe(body) + '　用卦 · ' + describe(use);
   byId('moving').textContent = original.name.zh_hans + '卦 · ' + line.label.zh_hans;
   byId('verse').textContent = line.text.zh_hans;
@@ -307,6 +336,7 @@ form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = () => {
   setTimeout(previewScenes, 0);
+  if (!timed && !written && !scenes) byId('example').textContent = '双数示例';
   clearReading();
   split.replaceChildren();
 };
@@ -323,6 +353,7 @@ byId('example').onclick = () => {
     date.value = '2025-01-16';
     hour.value = '9';
   } else {
+    if (third.value) third.value = '12';
     form.elements.upper.value = 3;
     form.elements.lower.value = 8;
   }
