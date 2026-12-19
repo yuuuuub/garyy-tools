@@ -145,15 +145,61 @@ function readEntry(h,focus=false) {
   }
 }
 
+// Wengua encodes the first (bottom) line at binary[0].
+const pattern = Array(6).fill('');
+const picker = get('linePicker');
+const levels = ['初爻','二爻','三爻','四爻','五爻','上爻'];
+for (let i = 5; i >= 0; i--) {
+  const row = document.createElement('div');
+  row.setAttribute('role','group');
+  row.setAttribute('aria-label', levels[i]);
+  row.append(levels[i]);
+  for (const [bit, label] of [['1','阳'],['0','阴'],['','不限']]) {
+    const button = document.createElement('button');
+    button.value = bit;
+    button.textContent = label;
+    button.setAttribute('aria-label', levels[i] + label);
+    button.onclick = () => {
+      pattern[i] = bit;
+      form.oninput();
+    };
+    row.append(button);
+  }
+  picker.append(row);
+}
+
+function syncPicker(matches) {
+  const n = pattern.filter(Boolean).length;
+  get('known').textContent = n ? '已选 ' + n + ' / 6' : '可只选一爻';
+  get('clearLines').disabled = !n;
+  const read = get('readMatch');
+  read.disabled = !matches.length;
+  read.textContent = matches.length ? '读' + matches[0].name[lang] + '卦原文 ↓' : '暂无匹配';
+  for (const [j,row] of Array.from(picker.children).entries()) {
+    for (const button of row.children) {
+      button.setAttribute('aria-pressed', String(button.value === pattern[5-j]));
+    }
+  }
+}
+get('clearLines').onclick = () => {
+  pattern.fill('');
+  form.oninput();
+};
+get('readMatch').onclick = () => {
+  if (results.length) get('matches').firstElementChild.click();
+};
+
 function filterBook(preferred) {
   const q = get('q').value.trim();
   const family = families.get(get('palace').value);
   const matches = (family || book.hexagrams).filter(h=>
+    pattern.every((bit,i)=>!bit || h.binary[i]===bit) &&
     ['upper','lower'].every(id=>!get(id).value || get(id).value===h.trigrams[id]) &&
     (!q || (/^\d+$/.test(q) ? h.number===Number(q) :
       index.get(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
   results = matches;
-  get('count').textContent = matches.length ? '共 '+matches.length+(family?' 卦 · 按宫序排列':' 卦 · 选一卦读原文') : '没有匹配的卦，请更换关键词或重置筛选。';
+  syncPicker(matches);
+  get('count').textContent = matches.length ? '共 '+matches.length+(family?' 卦 · 按宫序排列':' 卦 · 选一卦读原文') : '没有匹配的卦，请放宽筛选条件或重置。';
   get('matches').replaceChildren();
   for(const h of matches){
     const a = document.createElement('a');
@@ -184,6 +230,7 @@ get('next').onclick = ()=>step(1);
 
 function toggleScript(){
   lang = lang==='zh_hans'?'zh_hant':'zh_hans';
+  syncPicker(results);
   get('script').textContent = lang==='zh_hans'?'繁體':'简体';
 }
 get('script').onclick = ()=>{toggleScript();readEntry(current)};
@@ -194,7 +241,10 @@ form.oninput = event=>{
   filterBook();
 };
 get('q').oncompositionend = ()=>form.oninput();
-form.onreset = ()=>setTimeout(()=>form.oninput(),0);
+form.onreset = ()=>{
+  pattern.fill('');
+  setTimeout(()=>form.oninput(),0);
+};
 form.onsubmit = e=>{
   e.preventDefault();
   if(!article.hidden) readEntry(current,true);
@@ -204,6 +254,7 @@ function navigate(){
   if(!h) return;
   if(!get('matches').querySelector('a[href="'+location.hash+'"]')){
     get('q').value=get('upper').value=get('lower').value=get('palace').value='';
+    pattern.fill('');
     filterBook(h);
   }
   readEntry(h,true);
