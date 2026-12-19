@@ -71,6 +71,7 @@ function calculate() {
   document.querySelector('#master').textContent = '日主为' + chart.getDayGan() + chart.getDayWuXing()[0] + '。每柱从上到下依次为干支、五行和纳音。';
   renderRelations(chart, keys, labels);
   prepareGrowth(chart.getDayGan(), pairs);
+  prepareXun(chart, keys, labels, pairs);
   prepareCycles(chart);
   feedback.textContent = '';
   reading.hidden = false;
@@ -173,6 +174,7 @@ form.onreset = () => {
   result = '';
   clearCycles();
   clearGrowth();
+  clearXun();
   clearDayView();
   dayView.open = false;
   for (const node of [pillars, matrix, stems, feedback, ...reading.querySelectorAll('#lunarDate,#master,#explain>*')]) {
@@ -401,3 +403,61 @@ dayView.ontoggle = () => {
     withCalendar(renderDayView);
   }
 };
+
+const xunPanel = document.querySelector('#xun');
+const xunPillars = document.querySelector('#xunPillars');
+const xunGrid = document.querySelector('#xunGrid');
+const xunInfo = document.querySelector('#xunInfo');
+
+function clearXun() {
+  xunPanel.ontoggle = null;
+  xunPanel.open = false;
+  for (const node of [xunPillars, xunGrid, xunInfo]) node.replaceChildren();
+}
+
+function prepareXun(chart, keys, labels, pairs) {
+  function draw() {
+    // EightChar respects the chart's selected 23:00 or midnight boundary.
+    const cycles = keys.map(key => ({
+      head: chart['get' + key + 'Xun'](),
+      empty: chart['get' + key + 'XunKong']()
+    }));
+    function select(index) {
+      const {head, empty} = cycles[index];
+      const start = LunarUtil.getJiaZiIndex(head);
+      const sequence = LunarUtil.JIA_ZI.slice(start, start + 10);
+      const matches = [];
+      for (const [i, button] of Array.from(xunPillars.children).entries()) {
+        button.setAttribute('aria-pressed', String(i === index));
+        if (empty.includes(pairs[i][1])) matches.push(labels[i][0] + '支' + pairs[i][1]);
+      }
+      xunInfo.textContent = labels[index] + pairs[index] + '属' + head + '旬，' + empty +
+        '空。' + (matches.length ? matches.join('、') + '落入本旬空支。' : '四柱地支均不在本旬空支中。');
+      xunGrid.replaceChildren();
+      for (const item of [...sequence, ...empty]) {
+        const cell = document.createElement('li');
+        const sign = document.createElement('strong');
+        const marks = document.createElement('small');
+        const branch = item.slice(-1);
+        if (item.length === 1) cell.className = 'vacant';
+        if (item === pairs[index]) cell.className = 'chosen';
+        sign.textContent = item.length === 1 ? item + '空' : item;
+        marks.textContent = pairs.map((pair,i) => pair[1] === branch ? labels[i][0] : '').join('');
+        cell.append(sign,marks);
+        xunGrid.append(cell);
+      }
+    }
+    xunPillars.replaceChildren();
+    cycles.forEach(({empty},i) => {
+      const button = document.createElement('button');
+      const pair = document.createElement('strong');
+      pair.textContent = pairs[i];
+      button.append(labels[i],pair,empty+'空');
+      button.onclick = () => select(i);
+      xunPillars.append(button);
+    });
+    select(2);
+  }
+  xunPanel.ontoggle = () => { if (xunPanel.open) draw(); };
+  if (xunPanel.open) draw();
+}
