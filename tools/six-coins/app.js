@@ -117,17 +117,83 @@ undo.onclick = () => {
 };
 reset.onclick = () => {
   readingDate = "";
+  clearRecords();
+  refresh();
+};
+function clearRecords() {
   historyFaces.length = 0;
   values.length = 0;
   coins.forEach(coin => coin.textContent = '易');
   lines.replaceChildren();
   reading.hidden = true;
+}
+
+// Invert Wengua primaryBits and relatingBits (MIT). Values start at the bottom line.
+function recoverLines(from, to) {
+  const codes = {'00':8, '01':6, '10':9, '11':7};
+  return Array.from(from, (bit,i) => codes[bit + to[i]]);
+}
+
+const recast = document.querySelector('#recast');
+const originalPick = document.querySelector('#originalPick');
+const changedPick = document.querySelector('#changedPick');
+const exchange = document.querySelector('#exchange');
+function previewCast() {
+  const from = originalPick.value, to = changedPick.value;
+  const codes = recoverLines(from,to);
+  const preview = document.querySelector('#recastLines');
+  preview.replaceChildren();
+  exchange.disabled = from === to;
+  const moving = [];
+  codes.forEach((code,i) => {
+    const row = displayText('div','',preview);
+    displayText('span',positions[i],row);
+    for (const bit of [from[i],to[i]]) {
+      const bar = displayText('i','',row);
+      bar.className = bit === '0' ? 'split' : 'solid';
+      bar.setAttribute('aria-label',bit === '0' ? '阴' : '阳');
+    }
+    displayText('b',code+' '+names[code-6],row);
+    if (from[i] !== to[i]) {
+      row.className = 'changedLine';
+      moving.push(positions[i]);
+    }
+  });
+  const labels = displayText("div","",preview);
+  labels.className = "recastLabels";
+  for (const text of ["爻位","本卦","之卦","点数"]) displayText("span", text, labels);
+  document.querySelector('#recastSum').textContent = '初至上 · ' + codes.join(' ') +
+    '　' + (moving.length ? moving.join('、')+'动' : '六爻皆静');
+}
+function initRecast() {
+  for (const h of hexagrams.values()) {
+    const text = h.number+' · '+h.name.zh_hans;
+    originalPick.add(new Option(text,h.binary,false,h.number===3));
+    changedPick.add(new Option(text,h.binary,false,h.number===8));
+  }
+  previewCast();
+}
+recast.ontoggle = () => {
+  if (recast.open && !originalPick.length) initRecast();
+};
+originalPick.onchange = changedPick.onchange = previewCast;
+exchange.onclick = () => {
+  [originalPick.value,changedPick.value] = [changedPick.value,originalPick.value];
+  previewCast();
+};
+document.querySelector('#applyCast').onclick = () => {
+  clearRecords();
+  for (const value of recoverLines(originalPick.value,changedPick.value)) record(value);
   refresh();
+  recast.open = false;
+  recast.querySelector('summary').focus({preventScroll:true});
+  progress.scrollIntoView({block:'start'});
 };
 
 fetch('iching.json').then(response => response.json()).then(data => {
   for (const hexagram of data.hexagrams) hexagrams.set(hexagram.binary, hexagram);
   if (hexagrams.size !== 64) throw Error('Incomplete text');
+  recast.hidden = false;
   refresh();
 }).catch(() => {
   progress.textContent = '经文加载失败，请刷新重试。';
