@@ -528,11 +528,13 @@ function renderComparison() {
 
 // Use the same apparent longitude as the wheel. Near the anniversary
 // the signed difference increases through zero, including at 360°/0°.
-function returnTime(start, longitude, count) {
-  const center = start + count * 365.2422 * day;
+// Mean tropical periods center the search. The actual time comes from the ephemeris.
+const returnPeriods = {Sun:365.2422, Moon:27.321582};
+function returnTime(start, longitude, count, body='Sun') {
+  const center = start + count * returnPeriods[body] * day;
   let lo = center - 3 * day, hi = center + 3 * day;
   const delta = ms => {
-    const vector = Astronomy.GeoVector('Sun', new Date(ms), true);
+    const vector = Astronomy.GeoVector(body, new Date(ms), true);
     return (Astronomy.Ecliptic(vector).elon - longitude + 540) % 360 - 180;
   };
   if (!(delta(lo) < 0 && delta(hi) >= 0)) return null;
@@ -541,13 +543,48 @@ function returnTime(start, longitude, count) {
     if (delta(mid) < 0) lo = mid;
     else hi = mid;
   }
-  return Math.round((lo + hi) / 120000) * 60000;
+  // Compare the actual chart minutes, including when the root is near :30.
+  const before = Math.floor((lo + hi) / 120000) * 60000;
+  const after = before + 60000;
+  return Math.abs(delta(before)) <= Math.abs(delta(after)) ? before : after;
 }
 
 const solarReturn = byId('solarReturn');
 const returnCount = byId('returnCount');
 const applyReturn = byId('applyReturn');
 let returnStamp = '';
+let returnBody = 'Sun';
+const savedCounts = {Sun:'1',Moon:'1'};
+function selectReturn(body) {
+  savedCounts[returnBody] = returnCount.value;
+  returnBody = body;
+  const moon = body === 'Moon';
+  byId('sunMode').setAttribute('aria-pressed', String(!moon));
+  byId('moonMode').setAttribute('aria-pressed', String(moon));
+  byId('sunNote').hidden = moon;
+  byId('moonNote').hidden = !moon;
+  returnCount.max = moon ? '2687' : '201';
+  returnCount.value = savedCounts[body];
+  updateReturn();
+}
+byId('sunMode').onclick = () => selectReturn('Sun');
+byId('moonMode').onclick = () => selectReturn('Moon');
+
+function returnAt(count) {
+  const start = Date.parse(dateField.value + 'T' + timeField.value + '+08:00');
+  const longitude = positions[returnBody==='Sun' ? 0 : 1].longitude;
+  return returnTime(start, longitude, count, returnBody);
+}
+
+byId('upcoming').onclick = () => {
+  const start = Date.parse(dateField.value + 'T' + timeField.value + '+08:00');
+  const nowMs = Date.now();
+  // Start one cycle early so the variable orbital speed cannot skip a return.
+  let count = Math.max(1, Math.floor((nowMs-start)/(returnPeriods[returnBody]*day)));
+  while (count < Number(returnCount.max) && returnAt(count) <= nowMs) count++;
+  returnCount.value = count;
+  updateReturn();
+};
 function updateReturn() {
   const count = returnCount.valueAsNumber;
   const output = byId('returnResult');
@@ -556,12 +593,11 @@ function updateReturn() {
   byId('earlierReturn').disabled = !(count > 1);
   byId('laterReturn').disabled = true;
   if (!returnCount.validity.valid) {
-    output.textContent = '请输入 1 至 201 之间的整数。';
+    output.textContent = '请输入 1 至 ' + returnCount.max + ' 之间的整数。';
     return;
   }
-  const start = Date.parse(dateField.value + 'T' + timeField.value + '+08:00');
-  const longitude = positions[0].longitude;
-  const ms = returnTime(start, longitude, count);
+  const target = positions[returnBody==='Sun' ? 0 : 1];
+  const ms = returnAt(count);
   if (ms === null || Motion.local(ms).slice(0,10) > otherDate.max) {
     output.textContent = '星盘只支持到 2100 年底，请减少次数或选择更早的甲盘日期。';
     return;
@@ -569,9 +605,9 @@ function updateReturn() {
   returnStamp = Motion.local(ms);
   const stamp = document.createElement('strong');
   stamp.textContent = returnStamp;
-  output.replaceChildren(stamp, '北京时间 · 太阳 ' + zodiac(longitude));
+  output.replaceChildren(stamp, '北京时间 · ' + target.name + ' ' + zodiac(target.longitude));
   applyReturn.disabled = false;
-  byId('laterReturn').disabled = count >= 201 || returnStamp.startsWith('2100');
+  byId('laterReturn').disabled = count >= Number(returnCount.max) || (returnStamp.startsWith('2100') && Motion.local(returnAt(count+1)).slice(0,10) > otherDate.max);
 }
 byId('solarLink').onclick = () => {
   byId('compare').open = true;
