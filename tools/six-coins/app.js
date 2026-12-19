@@ -144,6 +144,46 @@ function dayInfo(date) {
   return {pillar, xun:lunar.getDayXun(), empty:lunar.getDayXunKong(), start:starts[pillar[0]]};
 }
 
+// Adapted from dsh-liuyao 0.2.2, engine/tables.js and chart.js buildFlags (MIT).
+function branchPairs(stems) {
+  const pairs = stems.slice(0, 3).map((stem, i) => {
+    const a = stem[1], b = stems[i + 3][1];
+    const matches = set => set.includes(a + b) || set.includes(b + a);
+    const relation = matches(['子丑','寅亥','卯戌','辰酉','巳申','午未']) ? '相合' :
+      matches(['子午','丑未','寅申','卯酉','辰戌','巳亥']) ? '相冲' : '—';
+    return {branches:a + b, relation};
+  });
+  const kind = pairs.every(p => p.relation === '相合') ? '六合卦' :
+    pairs.every(p => p.relation === '相冲') ? '六冲卦' : '其他卦';
+  return {pairs, kind};
+}
+
+function showPairs(original, changed, base, target, parent) {
+  const columns = [{title:'本卦 · ' + original.name.zh_hans, ...branchPairs(base)}];
+  if (original !== changed) columns.push({title:'之卦 · ' + changed.name.zh_hans, ...branchPairs(target)});
+  const panel = displayText('details', '', parent);
+  panel.id = 'pairGuide';
+  displayText('summary', '合冲对照 · ' + columns.map(c => c.kind).join(' → '), panel);
+  const table = displayText('table', '', panel);
+  table.setAttribute('aria-label', '内外卦对应爻的地支关系');
+  const head = table.createTHead().insertRow();
+  for (const title of ['爻位', ...columns.map(c => c.title)]) {
+    displayText('th', title, head).scope = 'col';
+  }
+  const body = table.createTBody();
+  for (const [i, label] of ['初与四','二与五','三与上'].entries()) {
+    const row = body.insertRow();
+    displayText('th', label, row).scope = 'row';
+    for (const column of columns) {
+      const {branches, relation} = column.pairs[i];
+      const cell = displayText('td', branches + ' ', row);
+      displayText('span', relation, cell).className = relation === '相冲' ? 'clash' : '';
+    }
+  }
+  displayText('p', '下卦与上卦逐爻配对。三对地支都相合为六合卦，都相冲为六冲卦。“—”表示这对地支不合也不冲。' +
+    (columns.length === 2 ? '之卦按变化后的上下卦重新纳甲，静爻的地支也可能改变。' : '六爻皆静，只列本卦。'), panel);
+}
+
 function showNajia(original, changed) {
   const branches = hex => {
     const bits = Array.from(hex.binary, Number);
@@ -156,6 +196,7 @@ function showNajia(original, changed) {
   section.id = 'najia';
   displayText('h3', '纳甲装卦 · ' + palace.palace + '宫属' + palace.palaceElement + ' · ' + palace.stepName, section);
   displayText('p', '点选一爻看六亲的由来。朱色标出变爻，变爻六亲沿用本卦宫五行。', section).className = 'note';
+  showPairs(original, changed, base, target, section);
   const controls = displayText('fieldset', '', section);
   const label = displayText('label', '起卦日期 · 北京时间', controls);
   const date = displayText('input', '', label);
