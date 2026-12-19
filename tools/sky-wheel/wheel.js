@@ -234,6 +234,7 @@ function calculate() {
   const instant = new Date(dateField.value + 'T' + timeField.value + '+08:00');
   try {
     positions = atInstant(instant);
+    if (solarReturn.open) updateReturn();
     axes=city.value ? chartAxes(instant,Number(lat.value),Number(lon.value)) : null;
     renderHouses();
     const buttons = byId('bodies');
@@ -524,5 +525,68 @@ function renderComparison() {
   }
   byId('comparison').hidden = false;
 }
+
+// Use the same apparent longitude as the wheel. Near the anniversary
+// the signed difference increases through zero, including at 360°/0°.
+function returnTime(start, longitude, count) {
+  const center = start + count * 365.2422 * day;
+  let lo = center - 3 * day, hi = center + 3 * day;
+  const delta = ms => {
+    const vector = Astronomy.GeoVector('Sun', new Date(ms), true);
+    return (Astronomy.Ecliptic(vector).elon - longitude + 540) % 360 - 180;
+  };
+  if (!(delta(lo) < 0 && delta(hi) >= 0)) return null;
+  while (hi - lo > 100) {
+    const mid = (lo + hi) / 2;
+    if (delta(mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  return Math.round((lo + hi) / 120000) * 60000;
+}
+
+const solarReturn = byId('solarReturn');
+const returnCount = byId('returnCount');
+const applyReturn = byId('applyReturn');
+let returnStamp = '';
+function updateReturn() {
+  const count = returnCount.valueAsNumber;
+  const output = byId('returnResult');
+  returnStamp = '';
+  applyReturn.disabled = true;
+  byId('earlierReturn').disabled = !(count > 1);
+  byId('laterReturn').disabled = true;
+  if (!returnCount.validity.valid) {
+    output.textContent = '请输入 1 至 201 之间的整数。';
+    return;
+  }
+  const start = Date.parse(dateField.value + 'T' + timeField.value + '+08:00');
+  const longitude = positions[0].longitude;
+  const ms = returnTime(start, longitude, count);
+  if (ms === null || Motion.local(ms).slice(0,10) > otherDate.max) {
+    output.textContent = '星盘只支持到 2100 年底，请减少次数或选择更早的甲盘日期。';
+    return;
+  }
+  returnStamp = Motion.local(ms);
+  const stamp = document.createElement('strong');
+  stamp.textContent = returnStamp;
+  output.replaceChildren(stamp, '北京时间 · 太阳 ' + zodiac(longitude));
+  applyReturn.disabled = false;
+  byId('laterReturn').disabled = count >= 201 || returnStamp.startsWith('2100');
+}
+byId('solarLink').onclick = () => {
+  byId('compare').open = true;
+  solarReturn.open = true;
+};
+solarReturn.ontoggle = () => { if (solarReturn.open) updateReturn(); };
+returnCount.oninput = updateReturn;
+byId('earlierReturn').onclick = () => { returnCount.stepDown(); updateReturn(); };
+byId('laterReturn').onclick = () => { returnCount.stepUp(); updateReturn(); };
+applyReturn.onclick = () => {
+  if (!returnStamp) return;
+  [otherDate.value, otherTime.value] = returnStamp.split(' ');
+  clearComparison();
+  other.requestSubmit();
+  if (!byId('comparison').hidden) byId('comparison').scrollIntoView({block:'start'});
+};
 
 now();
