@@ -39,19 +39,86 @@ function drawIndex(size) {
   return byte[0] % size;
 }
 
-function deal(count) {
+const manual = document.querySelector('#manual');
+const hand = document.querySelector('#hand');
+const slots = document.querySelector('#slots');
+
+function buildSlots() {
+  slots.replaceChildren();
+  const options = document.createElement('select');
+  options.required = true;
+  options.className = 'pickCard';
+  options.add(new Option('选择牌名', ''));
+  const groups = new Map();
+  for (const item of packs[pack.value]) {
+    const index = packs.all.indexOf(item);
+    const group = index < deck.length ? '大阿卡纳' : item[0].slice(0,2);
+    if (!groups.has(group)) {
+      const section = document.createElement('optgroup');
+      section.label = group;
+      options.append(section);
+      groups.set(group,section);
+    }
+    groups.get(group).append(new Option(item[0],index));
+  }
+  for (const position of positions) {
+    const line = document.createElement('div');
+    const label = document.createElement('label');
+    label.append(position,options.cloneNode(true));
+    const side = document.createElement('select');
+    side.setAttribute('aria-label', position + '方向');
+    side.add(new Option('正位','up'));
+    side.add(new Option('逆位','down'));
+    line.append(label,side);
+    slots.append(line);
+  }
+}
+
+function excludeUsed() {
+  const fields = [...slots.querySelectorAll('.pickCard')];
+  const used = new Set(fields.map(field=>field.value).filter(Boolean));
+  for (const field of fields) {
+    for (const option of field.options) {
+      option.disabled = option.value !== field.value && used.has(option.value);
+    }
+  }
+}
+manual.ontoggle = () => {
+  if (manual.open && !slots.childElementCount) buildSlots();
+};
+hand.onchange = excludeUsed;
+hand.onreset = () => setTimeout(excludeUsed,0);
+hand.onsubmit = event => {
+  event.preventDefault();
+  const picks = [...slots.children].map(line => {
+    const [field, side] = line.querySelectorAll('select');
+    return {drawn:packs.all[field.value], flipped:side.value === 'down'};
+  });
+  if (new Set(picks.map(p=>p.drawn)).size !== positions.length) return;
+  deal(positions.length, picks);
+  manual.open = false;
+  hint.textContent = '已录入 ' + picks.length + ' 张实体牌。展开录入区可修改，重新洗牌可随机抽取。';
+  manual.querySelector('summary').focus({preventScroll:true});
+  manual.scrollIntoView({block:'nearest'});
+};
+
+function deal(count, picks) {
   single.setAttribute('aria-pressed', count === 1);
   triple.setAttribute('aria-pressed', count === 3);
   positions = count === 1 ? ['今日提示'] : ['现状','阻力','行动'];
+  if (!picks) {
+    slots.replaceChildren();
+    if (manual.open) buildSlots();
+  }
   revealed = 0;
   const remaining = packs[pack.value].slice();
   spread.replaceChildren();
   notes.replaceChildren();
   hint.textContent = '点击牌背翻开，查看对应的思考提示。';
-  for (const position of positions) {
-    const drawn = remaining.splice(drawIndex(remaining.length), 1)[0];
+  for (const [i,position] of positions.entries()) {
+    const drawn = picks ? picks[i].drawn : remaining.splice(drawIndex(remaining.length), 1)[0];
     const [name, icon, upright, reversed] = drawn;
-    const flipped = drawIndex(2) === 1;
+    const flipped = picks ? picks[i].flipped : drawIndex(2) === 1;
     const orientation = flipped ? '逆位' : '正位';
     const button = document.createElement('button');
     button.className = 'back';
@@ -60,7 +127,7 @@ function deal(count) {
     const article = document.createElement('article');
     article.hidden = true;
     notes.append(article);
-    button.onclick = () => {
+    const reveal = () => {
       button.disabled = true;
       button.setAttribute('aria-label', position + ' · ' + name + orientation);
       button.className = '';
@@ -109,6 +176,8 @@ function deal(count) {
       hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
     };
     spread.append(button);
+    if (picks) reveal();
+    else button.onclick = reveal;
   }
 }
 
