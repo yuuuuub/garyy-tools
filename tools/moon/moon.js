@@ -52,8 +52,10 @@ function paint(canvas, fraction, waxing){
 function phaseAt(ms){
   const time = new Date(ms);
   const angle = Astronomy.MoonPhase(time);
-  const fraction = Astronomy.Illumination('Moon',time).phase_fraction;
-  return {fraction,waxing:angle<180,name:phases[Math.round(angle/45)%8]};
+  const light = Astronomy.Illumination('Moon',time);
+  const fraction = light.phase_fraction;
+  const km = light.geo_dist * Astronomy.KM_PER_AU;
+  return {fraction,km,waxing:angle<180,name:phases[Math.round(angle/45)%8]};
 }
 
 function buildMonth(year,month){
@@ -87,6 +89,7 @@ function buildMonth(year,month){
     button.onclick=()=>show(date);
     grid.append(button);
   }
+  buildOrbit(start,end);
   events.replaceChildren();
   for(let q=Astronomy.SearchMoonQuarter(new Date(start)); q.time.date.getTime()<end; q=Astronomy.NextMoonQuarter(q)){
     const ms=q.time.date.getTime();
@@ -106,6 +109,33 @@ function buildMonth(year,month){
   }
 }
 
+const scrub=get('scrub');
+const kmText=km=>Math.round(km).toLocaleString('zh-CN')+' 公里';
+const height=km=>5+80*(410000-km)/60000;
+function buildOrbit(start,end){
+  scrub.max=nights.size;
+  const points=[];
+  // Sample at six-hour intervals, including both month boundaries.
+  for(let t=start;t<=end;t+=day/4){
+    const km=Astronomy.GeoMoon(new Date(t)).Length()*Astronomy.KM_PER_AU;
+    points.push((310*(t-start)/(end-start)).toFixed(2)+','+height(km).toFixed(2));
+  }
+  get('curve').setAttribute('d','M'+points.join('L'));
+  const list=get('apsides');
+  list.replaceChildren();
+  for(let a=Astronomy.SearchLunarApsis(new Date(start));a.time.date.getTime()<end;a=Astronomy.NextLunarApsis(a)){
+    const ms=a.time.date.getTime();
+    const stamp=local(ms+30000);
+    const button=document.createElement('button');
+    const title=document.createElement('b');
+    title.textContent=a.kind===0?'近地点':'远地点';
+    button.append(title,stamp.slice(5,10).replace('-','/')+' '+stamp.slice(11,16),document.createElement('br'),kmText(a.dist_km));
+    button.onclick=()=>show(local(ms).slice(0,10),ms,button);
+    list.append(button);
+  }
+}
+scrub.oninput=()=>show(visibleMonth+'-'+scrub.value.padStart(2,'0'));
+
 function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   selectedDate=date;
   dateInput.value=date;
@@ -119,13 +149,25 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
     b.setAttribute('aria-pressed',String(active));
     b.tabIndex=active?0:-1;
   }
-  for(const b of events.children) b.setAttribute('aria-pressed',String(b===eventButton));
+  for(const b of document.querySelectorAll("#events button,#apsides button")) b.setAttribute('aria-pressed',String(b===eventButton));
   const phase=eventButton?phaseAt(ms):nights.get(date);
-  paint(document.querySelector('#night canvas'),phase.fraction,phase.waxing);
+  const disk=document.querySelector('#night canvas');
+  paint(disk,phase.fraction,phase.waxing);
+  disk.style.transform='scale('+(355000/phase.km)+')';
+  const distance=kmText(phase.km);
+  get('distance').textContent='距离 '+distance;
+  get('diameter').textContent='视直径 '+(2*Math.asin(1737.4/phase.km)*10800/Math.PI).toFixed(1)+'′';
+  const x=(ms-midnight(key+'-01'))/(day*nights.size);
+  get('cursor').setAttribute('d','M'+(310*x)+' 5v80');
+  get('spot').style.left=(100*x)+'%';
+  get('spot').style.top=(100*height(phase.km)/90)+'%';
+  scrub.value=Number(date.slice(-2));
+  scrub.setAttribute('aria-valuetext',date+' 20:00 '+kmText(nights.get(date).km));
+  get('orbitValue').textContent=local(ms+30000).slice(5,16).replace('T',' ')+' · '+distance;
   const lastNew=Astronomy.SearchMoonPhase(0,new Date(ms),-32);
   const age=quarter===0?0:(ms-lastNew.date.getTime())/day;
   get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ');
-  const near = !eventButton && phases.indexOf(phase.name)%2===0;
+  const near = quarter===undefined && phases.indexOf(phase.name)%2===0;
   get('name').textContent=(near?'近':'')+phase.name;
   if(eventButton && get('night').getBoundingClientRect().top<0) get('night').scrollIntoView({block:'center'});
   get('light').textContent='亮面比例 '+(phase.fraction*100).toFixed(1)+'%';
