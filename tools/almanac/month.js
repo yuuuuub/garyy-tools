@@ -60,9 +60,71 @@ function filter(preferred){
   show(preferred??(keep?selected:Math.max(0,first)))
 }
 
+const hours=byId('hours'),hourAct=byId('hourAct'),slots=byId('slots')
+let selectedDay,periods,selectedSlot=0
+hours.ontoggle=()=>{if(hours.open) loadHours()}
+
+function loadHours(){
+  const saved=hourAct.value
+  const items=new Set()
+  periods=selectedDay.lunar.getTimes().map(time=>{
+    const yi=time.getYi(),ji=time.getJi()
+    for(const item of [...yi,...ji]) if(item!=='无') items.add(item)
+    return {time,yi,ji}
+  })
+  hourAct.replaceChildren(new Option('全部事项',''))
+  if(saved) items.add(saved)
+  for(const item of items) hourAct.add(new Option(item,item))
+  hourAct.value=saved
+  drawHours()
+}
+
+function drawHours(){
+  const query=hourAct.value
+  slots.replaceChildren()
+  let countYi=0,countJi=0,first=-1
+  periods.forEach(({time,yi,ji},i)=>{
+    const label=i===0?'早子':i===12?'晚子':time.getZhi()+'时'
+    const start=time.getMinHm()
+    const button=document.createElement('button')
+    const good=query&&yi.includes(query),bad=query&&ji.includes(query)
+    if(good) countYi++
+    if(bad) countJi++
+    if((good||bad)&&first<0) first=i
+    const tag=good&&bad?'宜忌':good?'宜':bad?'忌':''
+    button.innerHTML='<b>'+label+'</b><small>'+start+'</small>'
+    if(query){
+      const mark=document.createElement('span')
+      mark.textContent=tag||'—'
+      mark.className=good?"suitable":bad?"avoid":"unlisted"
+      button.append(mark)
+    }
+    button.setAttribute('aria-label',label+' '+start+' 至 '+time.getMaxHm()+(query?' '+(tag?tag+query:'未列'+query):''))
+    button.onclick=()=>selectHour(i)
+    slots.append(button)
+  })
+  byId('hourStatus').textContent=query?query+' · 宜 '+countYi+' 段，忌 '+countJi+' 段，— 表示未列':'选择时段查看原条目，或按事项标出宜忌。'
+  selectHour(first<0?selectedSlot:first)
+}
+hourAct.onchange=drawHours
+
+function selectHour(i){
+  selectedSlot=i
+  Array.from(slots.children).forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)))
+  const {time,yi,ji}=periods[i]
+  const list=entries=>entries.map(x=>x===hourAct.value?'<mark>'+x+'</mark>':'<span>'+x+'</span>').join(' ')
+  byId('hourDetail').innerHTML=`
+    <div class="heading"><h2>${time.getGanZhi()}时 · ${time.getMinHm()}–${time.getMaxHm()}</h2>
+    值神 · ${time.getTianShen()}（${time.getTianShenLuck()}）　冲${time.getChongDesc()} 煞${time.getSha()}</div>
+    <dl><dt>宜</dt><dd>${list(yi)}</dd><dt>忌</dt><dd>${list(ji)}</dd></dl>`
+}
+
 function show(i){
   records.forEach((r,n)=>r.cell.setAttribute('aria-pressed',n===i))
   const r=records[i],l=r.lunar
+  selectedDay=r
+  byId('hourDate').textContent=r.solar.toYmd()
+  if(hours.open) loadHours()
   const list=key=>r[key].map(x=>x===act.value?'<mark>'+x+'</mark>':'<span>'+x+'</span>').join(' ')
   byId('day').innerHTML=`
     <div class="heading"><h2>${r.solar.toYmd()}　周${'日一二三四五六'[r.week]}</h2>
