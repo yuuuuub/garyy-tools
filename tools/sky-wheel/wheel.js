@@ -254,6 +254,7 @@ function calculate() {
       buttons.append(button);
     }
     refresh();
+    if (balance.open) renderBalance();
     showMotion(instant);
     if (comparisonPositions) { renderComparison(); renderOverlay(); }
     byId('before').disabled = dateField.value === dateField.min;
@@ -698,4 +699,66 @@ ingress.ontoggle = () => { if (ingress.open) showMonth(chartMonthIndex()); };
 byId('prevMonth').onclick = () => showMonth(displayedMonth-1);
 byId('nextMonth').onclick = () => showMonth(displayedMonth+1);
 byId('chartMonth').onclick = () => showMonth(chartMonthIndex());
+
+const balance = byId('balance');
+const elements = ['火象','土象','风象','水象'];
+const modes = ['基本','固定','变动'];
+let groupKey = 'all';
+function renderBalance() {
+  const grid = byId('balanceGrid');
+  const cells = [];
+  // Aries starts both cycles. Each element/mode pair identifies exactly one sign.
+  function cell(key, title, match, header) {
+    const members = positions.filter(body => match(Math.floor(body.longitude / 30)));
+    const button = document.createElement('button');
+    const count = document.createElement('strong');
+    count.textContent = members.length;
+    button.append(title,count);
+    button.setAttribute('aria-label',title+' · '+members.length+' 个天体');
+    button.classList.toggle('groupHead',header);
+    button.classList.toggle('occupied',members.length>0);
+    button.dataset.key = key;
+    button.onclick = () => choose(key);
+    cells.push({key,button,title,members,match});
+    grid.append(button);
+  }
+  function choose(key) {
+    groupKey = key;
+    const active = cells.find(c => c.key===key);
+    for (const c of cells) {
+      c.button.setAttribute('aria-pressed',String(c===active));
+      c.button.classList.toggle('included',key!=='all' && c.key.startsWith('sign') && active.match(Number(c.key.slice(4))));
+    }
+    byId('balanceStatus').textContent = active.title+' · '+(active.members.length ? active.members.length+' 个天体' : '当前没有天体落入');
+    const list = byId('members');
+    list.replaceChildren();
+    for (const body of active.members) {
+      const button = document.createElement('button');
+      const label = document.createElement('b');
+      label.textContent = body.name;
+      button.append(label,zodiac(body.longitude));
+      button.onclick = () => {
+        selected = body.index;
+        refresh();
+        byId('pairTitle').tabIndex = -1;
+        byId('pairTitle').focus();
+        byId('pairTitle').scrollIntoView({block:'start'});
+      };
+      list.append(button);
+    }
+  }
+  grid.replaceChildren();
+  cell('all','全部',()=>true,true);
+  modes.forEach((name,m)=>cell('mode'+m,name,s=>s%3===m,true));
+  elements.forEach((name,e)=>{
+    cell('element'+e,name,s=>s%4===e,true);
+    modes.forEach((_,m)=>{
+      const index = signs.findIndex((_,s)=>s%4===e && s%3===m);
+      cell('sign'+index,signs[index],s=>s===index,false);
+    });
+  });
+  choose(groupKey);
+}
+byId('balanceLink').onclick = () => { balance.open = true; };
+balance.ontoggle = () => { if (balance.open) renderBalance(); };
 now();
