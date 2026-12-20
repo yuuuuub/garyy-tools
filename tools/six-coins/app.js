@@ -116,7 +116,7 @@ undo.onclick = () => {
   refresh();
 };
 reset.onclick = () => {
-  readingDate = "";
+  readingDate = readingTime = "";
   clearRecords();
   refresh();
 };
@@ -202,12 +202,16 @@ fetch('iching.json').then(response => response.json()).then(data => {
 // Six spirits adapted from hhszzzz/taibu 4b2a51a, core/liuyao (MIT, TAIBU-LICENSE.txt).
 const spirits = ['青龙','朱雀','勾陈','螣蛇','白虎','玄武'];
 const starts = {甲:0,乙:0,丙:1,丁:1,戊:2,己:3,庚:4,辛:4,壬:5,癸:5};
-const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10);
-let readingDate = '';
-function dayInfo(date) {
-  const lunar = Solar.fromYmd(...date.split('-').map(Number)).getLunar();
+const beijingNow = () => new Date(Date.now() + 8 * 3600000).toISOString();
+let readingDate = '', readingTime = '';
+const branchOrder = '子丑寅卯辰巳午未申酉戌亥';
+function dayInfo(date, time) {
+  const lunar = Solar.fromYmdHms(...date.split('-').map(Number), ...time.split(':').slice(0,2).map(Number), 0).getLunar();
   const pillar = lunar.getDayInGanZhi();
-  return {pillar, xun:lunar.getDayXun(), empty:lunar.getDayXunKong(), start:starts[pillar[0]]};
+  const month = lunar.getMonthInGanZhiExact();
+  // dsh-liuyao 0.2.2 engine/najia.js: isMonthBroken = isClash(zhi, monthBranch).
+  const broken = branchOrder[(branchOrder.indexOf(month[1]) + 6) % 12];
+  return {pillar, month, broken, xun:lunar.getDayXun(), empty:lunar.getDayXunKong(), start:starts[pillar[0]]};
 }
 
 // Adapted from dsh-liuyao 0.2.2, engine/tables.js and chart.js buildFlags (MIT).
@@ -264,15 +268,21 @@ function showNajia(original, changed) {
   displayText('p', '点选一爻看六亲的由来。朱色标出变爻，变爻六亲沿用本卦宫五行。', section).className = 'note';
   showPairs(original, changed, base, target, section);
   const controls = displayText('fieldset', '', section);
-  const label = displayText('label', '起卦日期 · 北京时间', controls);
+  const label = displayText('label', '起卦日期', controls);
   const date = displayText('input', '', label);
   date.type = 'date';
   date.id = 'readingDate';
   date.min = '1901-01-01';
   date.max = '2099-12-31';
   date.required = true;
-  date.value = readingDate || today();
-  const now = displayText('button', '今天', controls);
+  const clock = displayText('input', '', displayText('label', '北京时间', controls));
+  clock.type = 'time';
+  clock.id = 'readingTime';
+  clock.required = true;
+  const stamp = beijingNow();
+  date.value = readingDate || stamp.slice(0,10);
+  clock.value = readingTime || stamp.slice(11,16);
+  const now = displayText('button', '此刻', controls);
   const calendar = displayText('p', '', section);
   calendar.id = 'dayInfo';
   calendar.setAttribute('role','status');
@@ -311,6 +321,8 @@ function showNajia(original, changed) {
     });
   }
   const isEmpty = pair => day && day.empty.includes(pair[1]);
+  const isBroken = pair => day && day.broken === pair[1];
+  const state = pair => (isEmpty(pair) ? '逢旬空' : '不空') + (isBroken(pair) ? '、逢月破' : '');
   const spirit = i => day ? spirits[(day.start + i) % 6] : '—';
   function choose(i) {
     selected = i;
@@ -325,14 +337,14 @@ function showNajia(original, changed) {
     if (hidden[i]) {
       const fu = describe(hidden[i]);
       const fei = describe(base[i]);
-      const empty = day ? (isEmpty(hidden[i]) ? '逢旬空' : '不空') : '';
+      const empty = day ? state(hidden[i]) : '';
       displayText('span', '伏神' + fu.kin + fu.text + empty + '，伏于飞神' +
         fei.kin + fei.text + '之下。', detail).className = 'flyPair';
     }
     if (day) {
       detail.append(day.pillar[0] + '日起' + spirit(0) + '，此爻临' + spirit(i) + '。' +
-        '本爻' + base[i][1] + (isEmpty(base[i]) ? '逢旬空' : '不空') +
-        (moving ? '，变爻' + target[i][1] + (isEmpty(target[i]) ? '逢旬空' : '不空') : '') + '。');
+        '本爻' + base[i][1] + state(base[i]) +
+        (moving ? '，变爻' + target[i][1] + state(target[i]) : '') + '。');
     }
   }
   for (let i=5; i>=0; i--) {
@@ -360,29 +372,42 @@ function showNajia(original, changed) {
     day = null;
     if (!date.validity.valid) {
       calendar.textContent = '请选择 1901 至 2099 年的有效日期。';
+    } else if (!clock.validity.valid) {
+      calendar.textContent = '请填写有效的北京时间。';
     } else if (typeof Solar === 'undefined') {
       calendar.textContent = '历法未加载，请刷新后再查六神与旬空。';
     } else {
       readingDate = date.value;
-      day = dayInfo(readingDate);
+      readingTime = clock.value;
+      day = dayInfo(readingDate, readingTime);
       calendar.textContent = day.pillar + '日 · ' + day.xun + '旬 · ' + day.empty + '空';
+      displayText('span', day.month + '月 · 月建' + day.month[1] + ' · 月破' + day.broken, calendar);
     }
     for (const row of rows.children) {
       const i = Number(row.value);
       row.querySelector('.spirit').textContent = spirit(i);
       row.querySelectorAll('.void').forEach(mark => mark.remove());
-      const mark = cell => { displayText('small', '空', cell).className = 'void'; };
-      if (isEmpty(base[i])) mark(row.querySelector('.branch'));
+      const mark = (cell, pair) => {
+        const text = (isEmpty(pair) ? '空' : '') + (isBroken(pair) ? '破' : '');
+        if (text) displayText('small', text, cell).className = 'void';
+      };
+      mark(row.querySelector('.branch'), base[i]);
       const change = row.querySelector('.change');
-      if (change && isEmpty(target[i])) mark(change);
+      if (change) mark(change, target[i]);
     }
     choose(selected);
   }
-  date.oninput = updateDay;
-  now.onclick = () => { date.value = today(); updateDay(); };
+  date.oninput = clock.oninput = updateDay;
+  now.onclick = () => {
+    const current = beijingNow();
+    date.value = current.slice(0,10);
+    clock.value = current.slice(11,16);
+    updateDay();
+  };
   updateDay();
   const guide = displayText('details', '', section);
   displayText('summary', '怎样读纳甲表', guide);
+  displayText('p', '月建取节气月的地支，按北京时间每分钟第 0 秒计算。立春起寅月，惊蛰起卯月，依次类推。与月建相冲的地支为月破，如寅月申破。“空破”表示同时逢旬空和月破。点选伏神可看它的空破情况。', guide);
   displayText('p', '六亲按本卦宫五行排定。若本卦缺某类六亲，就在本宫上下卦相同的首卦中找它。该爻称伏神，盖在它上面的本卦同位爻称飞神。只看本卦有没有，变爻不参与补缺。', guide);
   displayText('p', '日期按北京时间零点换日，改日期不会重掷。六神从初爻向上排，甲乙日起青龙、丙丁朱雀、戊勾陈、己螣蛇、庚辛白虎、壬癸玄武，依次循环。', guide);
   displayText('p', '十天为一旬，十个天干依次配十二地支，余下两支称旬空。例如甲子旬从甲子到癸酉，戌亥为空。表中本爻和变爻各按自己的地支标“空”。', guide);

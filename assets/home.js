@@ -9,7 +9,7 @@ const collection=[
   ['ai-tool-nav','AI 工具导航','按用途查找写作、编程、绘图等 AI 工具。','AI Directory','Find tools for writing, coding, art and more.','人工智能 对话 图像 视频 音乐 搜索 办公 ChatGPT'],
   ['qr-studio','二维码工坊','给文字和链接生成二维码，支持 PNG 和 SVG。','QR Studio','Turn text into downloadable QR codes.','扫码 链接 二维码 PNG SVG QR'],
   ['photo-palette','照片取色','从照片里提取配色，复制色值或导出 CSS。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS'],
-  ['six-coins','六爻起卦','掷铜钱或从两卦反推六爻，查纳甲与飞伏。','I Ching','Cast coins and explore the six spirits and void branches by date.','两卦反推 本卦 之卦 变卦 反推六爻 还原卦例 易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦 六兽 空亡 日柱 六神 旬空 伏神 飞神 飞伏 六合 六冲 合冲 六冲卦 六合卦'],
+  ['six-coins','六爻起卦','掷铜钱或从两卦反推六爻，查纳甲、旬空与月破。','I Ching','Cast coins and explore the six spirits and void branches by date.','两卦反推 本卦 之卦 变卦 反推六爻 还原卦例 易经 周易 占卜 算卦 摇卦 纳甲 六亲 世应 京房 八宫 装卦 六兽 空亡 月建 月破 月令 月支 日柱 六神 旬空 伏神 飞神 飞伏 六合 六冲 合冲 六冲卦 六合卦'],
   ['bazi-calendar','八字排盘','按日期对照十二时辰，查四柱旬空、十神与大运。','Four Pillars','Explore the Four Pillars, decade cycles and yearly signs.','算命 生辰 农历 玄学 日主 干支 五行 纳音 反查八字 四柱反查 八字反推 大运 起运 流年 流月 顺排 逆排 dayun liunian 时辰 一日十二时辰 时辰对照 时柱对照 早子时 晚子时 出生时间不详 十神 藏干 比肩 劫财 食神 伤官 正财 偏财 正官 七杀 正印 偏印 十二长生 十二运 地势 四柱旬空 空亡 旬首 六十甲子 日柱空亡 沐浴 冠带 临官 帝旺'],
   ['tarot','塔罗手札','随机抽牌或录入实体牌，对读四花色，练习认牌。','Tarot Journal','Draw cards or practice matching all 78 cards to keywords.','塔罗牌 实体牌 手动录牌 自选牌阵 手动选牌 占卜 大阿卡纳 小阿卡纳 权杖 圣杯 宝剑 星币 牌册 正逆位 认牌练习 关键词 塔罗小测 牌义 四花色对读 同阶 牌阶 宫廷牌 数字牌 tarot quiz'],
   ['plum-oracle','梅花易数','用双数、三数、类象、时辰或诗句起卦。','Plum Blossom','Cast by time, numbers or the length of a verse.','类象起卦 万物类象 取象 物象 易经 数字 双数起卦 三数起卦 三数报数法 六爻变卦对照 字数起卦 文字起卦 字占 诗词 句占 时间起卦 年月日时 观梅占 十二时辰 体用 动爻 占卜 本卦 变卦 周易 meihua'],
