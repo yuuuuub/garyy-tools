@@ -461,3 +461,80 @@ function prepareXun(chart, keys, labels, pairs) {
   xunPanel.ontoggle = () => { if (xunPanel.open) draw(); };
   if (xunPanel.open) draw();
 }
+
+// 6tail lunar-javascript 1.7.9 uses negative month numbers for leap months.
+const lunarPicker = document.querySelector('#lunarPicker');
+const lunarFields = document.querySelector('#lunarFields');
+const ly = document.querySelector('#ly');
+const lm = document.querySelector('#lm');
+const ld = document.querySelector('#ld');
+const conversion = document.querySelector('#conversion');
+const useLunar = document.querySelector('#useLunar');
+
+function previewLunar() {
+  const solar = Lunar.fromYmd(+ly.value,+lm.value,+ld.value).getSolar().toYmd();
+  useLunar.disabled = solar < dateField.min || solar > dateField.max;
+  conversion.textContent = '公历 · ' + solar + (useLunar.disabled ? '（超出排盘范围）' : '');
+  return solar;
+}
+
+function fillLunarDays(day) {
+  const month = LunarMonth.fromYm(+ly.value,+lm.value);
+  ld.replaceChildren();
+  for (let d=1; d<=month.getDayCount(); d++) ld.add(new Option(LunarUtil.DAY[d],d));
+  ld.value = Math.min(day,month.getDayCount());
+  previewLunar();
+}
+
+function fillLunarMonths(month,day) {
+  lm.replaceChildren();
+  for (const item of LunarYear.fromYear(+ly.value).getMonthsInYear()) {
+    const number = item.getMonth();
+    const name = (number < 0 ? '闰' : '') + LunarUtil.MONTH[Math.abs(number)] + '月';
+    lm.add(new Option(name,number));
+  }
+  lm.value = month;
+  if (!lm.value) lm.value = Math.abs(month);
+  fillLunarDays(day);
+}
+
+lunarPicker.ontoggle = async () => {
+  lunarFields.hidden = true;
+  useLunar.disabled = true;
+  if (!lunarPicker.open) return;
+  conversion.textContent = '正在加载历法…';
+  const ready = window.Solar || await loadCalendar();
+  if (!lunarPicker.open) return;
+  if (!ready) {
+    conversion.textContent = '历法加载失败，请检查网络后重新展开。';
+    return;
+  }
+  if (!ly.length) {
+    for (let year=2099; year>=1900; year--) ly.add(new Option(year+' 年',year));
+  }
+  const today = new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const base = dateField.validity.valid ? dateField.value : today;
+  const lunar = Solar.fromYmd(...base.split('-').map(Number)).getLunar();
+  ly.value = lunar.getYear();
+  fillLunarMonths(lunar.getMonth(),lunar.getDay());
+  lunarFields.hidden = false;
+};
+ly.onchange = () => fillLunarMonths(1,1);
+lm.onchange = () => fillLunarDays(1);
+ld.onchange = previewLunar;
+useLunar.onclick = () => {
+  const solar = previewLunar();
+  if (useLunar.disabled) return;
+  dateField.value = solar;
+  useLunar.disabled = true;
+  lunarFields.hidden = true;
+  dateField.dispatchEvent(new Event('input',{bubbles:true}));
+  lunarPicker.open = false;
+  timeField.focus({preventScroll:true});
+  form.scrollIntoView({block:'nearest'});
+};
+form.addEventListener('reset', () => {
+  lunarPicker.open = false;
+  for (const node of [ly,lm,ld,conversion]) node.replaceChildren();
+  useLunar.disabled = true;
+});
