@@ -72,6 +72,7 @@ function calculate() {
   renderRelations(chart, keys, labels);
   prepareGrowth(chart.getDayGan(), pairs);
   prepareXun(chart, keys, labels, pairs);
+  renderAuxiliary(chart);
   prepareCycles(chart);
   feedback.textContent = '';
   reading.hidden = false;
@@ -175,6 +176,9 @@ form.onreset = () => {
   clearCycles();
   clearGrowth();
   clearXun();
+  document.querySelector("#auxiliary").open = false;
+  document.querySelector("#auxChoices").replaceChildren();
+  document.querySelector("#auxSteps").replaceChildren();
   clearDayView();
   dayView.open = false;
   for (const node of [pillars, matrix, stems, feedback, ...reading.querySelectorAll('#lunarDate,#master,#explain>*')]) {
@@ -538,3 +542,57 @@ form.addEventListener('reset', () => {
   for (const node of [ly,lm,ld,conversion]) node.replaceChildren();
   useLunar.disabled = true;
 });
+
+// Explain the same branch numbering used by 6tail EightChar 1.7.9 (MIT).
+function renderAuxiliary(chart) {
+  const choices = document.querySelector('#auxChoices');
+  const steps = document.querySelector('#auxSteps');
+  const previous = choices.querySelector('[aria-pressed=true]')?.value || 'TaiYuan';
+  choices.replaceChildren();
+  const month = chart.getMonth(), day = chart.getDay(), hour = chart.getTimeZhi();
+  const boundary = chart.getSect() === 1 ? '子初换日' : '零时换日';
+  function palace(isMing, pair) {
+    const m = LunarUtil.MONTH_ZHI.indexOf(month[1]);
+    const t = (isMing ? LunarUtil.MONTH_ZHI : LunarUtil.ZHI).indexOf(hour);
+    const sum = m + t;
+    const base = sum >= 14 ? 26 : 14;
+    const index = isMing ? base - sum : (sum > 12 ? sum - 12 : sum);
+    const rule = isMing
+      ? (sum < 14 ? '合计不足 14，用 14 减去总数。' : '合计达到 14，用 26 减去总数。') + base + ' − ' + sum + ' = ' + index
+      : sum > 12 ? '合计超过 12，减去一轮。' + sum + ' − 12 = ' + index : '合计不超过 12，直接取 ' + index;
+    const year = chart.getYearGan();
+    const start = '丙戊庚壬甲'[(LunarUtil.GAN.indexOf(year) - 1) % 5];
+    return [
+      '月支从寅起 1，时支从' + (isMing ? '寅' : '子') + '起 1。月支' + month[1] + '取 ' + m + '，时支' + hour + '取 ' + t + '，合计 ' + sum + '。',
+      rule + '，从寅起第 ' + index + ' 位是' + pair[1] + '。',
+      '按五虎遁，年干' + year + '从' + start + '寅起，顺数到' + pair[1] + '支，得' + pair + '。'
+    ];
+  }
+  for (const [key, label] of [['TaiYuan','胎元'],['TaiXi','胎息'],['MingGong','命宫'],['ShenGong','身宫']]) {
+    const pair = chart['get' + key]();
+    const sound = chart['get' + key + 'NaYin']();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = key;
+    button.innerHTML = label + '<strong>' + pair + '</strong>' + sound;
+    button.onclick = () => {
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button));
+      const lines = key === 'TaiYuan' ? [
+        '取月柱' + month + '。月干' + month[0] + '顺推一位到' + pair[0] + '，月支' + month[1] + '顺推三位到' + pair[1] + '。'
+      ] : key === 'TaiXi' ? [
+        '按' + boundary + '取日柱' + day + '。天干五合，' + day[0] + '与' + pair[0] + '合。地支六合，' + day[1] + '与' + pair[1] + '合。'
+      ] : palace(key === 'MingGong', pair);
+      steps.replaceChildren();
+      const heading = document.createElement('strong');
+      heading.textContent = label + ' · ' + pair + ' · ' + sound;
+      steps.append(heading);
+      for (const line of lines) {
+        const p = document.createElement('p');
+        p.textContent = line;
+        steps.append(p);
+      }
+    };
+    choices.append(button);
+  }
+  choices.querySelector('[value="' + previous + '"]').click();
+}
