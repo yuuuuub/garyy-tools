@@ -30,6 +30,15 @@ const notes = document.querySelector('#notes');
 const hint = document.querySelector('#hint');
 const single = document.querySelector('#single');
 const triple = document.querySelector('#triple');
+const layouts = [
+  ['行动', ['现状','阻力','行动'], '现在发生了什么？什么让你停步？今天能迈出哪一步？'],
+  ['选择', ['方案甲','方案乙','取舍'], '先想好两个选项。它们各自需要什么投入？你最在意哪条标准？'],
+  ['关系', ['感受','边界','沟通'], '你感受到什么？想守住什么边界？下一次可以怎样开口？'],
+  ['复盘', ['起点','转折','收获'], '当初的期待是什么？什么改变了方向？哪一点经验值得留下？']
+];
+const layout = document.querySelector('#layout');
+layouts.forEach(([name, labels],i) => layout.add(new Option(name+' · '+labels.join(' / '),i)));
+const capture = document.querySelector('#capture');
 let positions;
 let revealed;
 
@@ -64,7 +73,9 @@ function buildSlots() {
   for (const position of positions) {
     const line = document.createElement('div');
     const label = document.createElement('label');
-    label.append(position,options.cloneNode(true));
+    const title = document.createElement('span');
+    title.textContent = position;
+    label.append(title,options.cloneNode(true));
     const side = document.createElement('select');
     side.setAttribute('aria-label', position + '方向');
     side.add(new Option('正位','up'));
@@ -105,7 +116,10 @@ hand.onsubmit = event => {
 function deal(count, picks) {
   single.setAttribute('aria-pressed', count === 1);
   triple.setAttribute('aria-pressed', count === 3);
-  positions = count === 1 ? ['今日提示'] : ['现状','阻力','行动'];
+  document.querySelector('#themeBar').hidden = count === 1;
+  positions = count === 1 ? ['今日提示'] : layouts[layout.value][1];
+  capture.hidden = true;
+  document.querySelector('#layoutHint').textContent = layouts[layout.value][2]+' 切换主题保留原牌。';
   if (!picks) {
     slots.replaceChildren();
     if (manual.open) buildSlots();
@@ -128,6 +142,7 @@ function deal(count, picks) {
     article.hidden = true;
     notes.append(article);
     const reveal = () => {
+      const position = positions[i];
       button.disabled = true;
       button.setAttribute('aria-label', position + ' · ' + name + orientation);
       button.className = '';
@@ -139,7 +154,7 @@ function deal(count, picks) {
       side.textContent = orientation;
       button.replaceChildren(name, image, side);
       const heading = document.createElement('h2');
-      heading.textContent = position + ' · ' + name + '（' + orientation + '）';
+      heading.append(document.createTextNode(position), ' · ' + name + '（' + orientation + '）');
       const description = document.createElement('p');
       description.textContent = flipped ? reversed : upright;
       const terms = document.createElement('div');
@@ -172,6 +187,7 @@ function deal(count, picks) {
       }
       article.hidden = false;
       revealed++;
+      capture.hidden = revealed !== count;
       hint.textContent = revealed === count ? '牌已翻开。哪一句最贴近你刚才的问题？' : '还剩 ' + (count - revealed) + ' 张待翻开。';
     };
     spread.append(button);
@@ -179,6 +195,67 @@ function deal(count, picks) {
     else button.onclick = reveal;
   }
 }
+
+// Re-label in place so neither a random draw nor pending physical cards change.
+layout.onchange = () => {
+  positions = layouts[layout.value][1];
+  document.querySelector('#layoutHint').textContent = layouts[layout.value][2]+' 切换主题保留原牌。';
+  positions.forEach((label,i) => {
+    const slot = slots.children[i];
+    if (slot) {
+      slot.querySelector('label span').textContent = label;
+      slot.lastElementChild.setAttribute('aria-label',label+'方向');
+    }
+    const button = spread.children[i];
+    const heading = notes.children[i].querySelector('h2');
+    if (heading) {
+      heading.firstChild.data = label;
+      button.setAttribute('aria-label',heading.textContent);
+    } else {
+      button.textContent = label;
+      button.setAttribute('aria-label','翻开'+label);
+    }
+  });
+};
+const journal = document.querySelector('#journal');
+const draft = document.querySelector('#draft');
+const saveText = document.querySelector('#saveText');
+const clearText = document.querySelector('#clearText');
+const journalStatus = document.querySelector('#journalStatus');
+draft.oninput = () => {
+  saveText.disabled = clearText.disabled = !draft.value.trim();
+  journalStatus.textContent = '';
+};
+capture.onclick = () => {
+  if (revealed !== positions.length) return;
+  const lines = [new Date().toLocaleString('zh-CN')+' · '+(positions.length===1?'今日一张':layouts[layout.value][0]+'牌阵')];
+  if (positions.length===3) lines.push(layouts[layout.value][2]);
+  for (const article of notes.children) {
+    lines.push('', ...['h2','.terms','p'].map(tag=>article.querySelector(tag).textContent));
+  }
+  lines.push('', '我的想法：');
+  draft.value += (draft.value ? '\n\n────────\n\n' : '') + lines.join('\n');
+  draft.oninput();
+  journal.open = true;
+  draft.focus();
+  draft.setSelectionRange(draft.value.length,draft.value.length);
+  draft.scrollTop = draft.scrollHeight;
+  journalStatus.textContent = '已追加本组牌。可以继续写下感想。';
+};
+clearText.onclick = () => {
+  if (!confirm('清空本页全部手札？未下载的内容将无法恢复。')) return;
+  draft.value = '';
+  draft.oninput();
+  draft.focus();
+};
+saveText.onclick = () => {
+  const url = URL.createObjectURL(new Blob(['\ufeff',draft.value],{type:'text/plain;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '塔罗手札.txt';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
 
 const pack = document.querySelector('#pack');
 const packs = {all: deck.concat(minor), major: deck, minor};
