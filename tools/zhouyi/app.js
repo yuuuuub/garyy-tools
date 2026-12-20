@@ -6,7 +6,7 @@ const names = ['天','泽','火','雷','风','水','山','地'];
 let lang = 'zh_hans';
 let current;
 const rows = h => h.use_line ? [...h.lines,h.use_line] : h.lines;
-const texts = h => [h.name,h.judgment,h.tuan,h.image,...rows(h).flatMap(l=>[l.text,l.xiao_xiang])];
+const texts = h => [h.name,h.judgment,h.tuan,h.image,...(h.wenyan || []),...rows(h).flatMap(l=>[l.text,l.xiao_xiang])];
 const index = new Map(book.hexagrams.map(h=>[h,texts(h)]));
 const byBits = new Map(book.hexagrams.map(h=>[h.binary,h]));
 let results = [];
@@ -86,10 +86,54 @@ function highlight(node,text) {
   });
 }
 
+function showWenyan(h) {
+  const panel = get('wenyan');
+  const body = get('wenText');
+  body.replaceChildren();
+  panel.hidden = !h.wenyan;
+  if (panel.hidden) {
+    panel.open = false;
+    return;
+  }
+  get('wenTitle').textContent = h.name[lang]+'卦';
+  const q = get('q').value.trim();
+  const hits = [];
+  h.wenyan.forEach((pair,i)=>{
+    const p = document.createElement('p');
+    p.tabIndex = -1;
+    const n = document.createElement('small');
+    n.textContent = String(i+1).padStart(2,'0');
+    p.append(n);
+    const text = document.createElement('span');
+    highlight(text,pair[lang]);
+    p.append(text);
+    body.append(p);
+    if (q && pair[lang].includes(q)) hits.push(p);
+  });
+  get('wenCount').textContent = hits.length ? '匹配 '+hits.length+' 段' : h.wenyan.length+' 段';
+  if (hits.length) {
+    panel.open = true;
+    const nav = document.createElement('div');
+    nav.setAttribute('aria-label','文言传匹配段落');
+    nav.setAttribute('role','group');
+    for (const p of hits) {
+      const jump = document.createElement('button');
+      jump.textContent = '第 '+Number(p.firstChild.textContent)+' 段';
+      jump.onclick = ()=>{
+        p.focus({preventScroll:true});
+        p.querySelector('mark').scrollIntoView({block:'center'});
+      };
+      nav.append(jump);
+    }
+    body.prepend(nav);
+  }
+}
+
 function readEntry(h,focus=false) {
   compare(h,lang);
   current = h;
   showFamily(h);
+  showWenyan(h);
   const position = results.indexOf(h);
   get('previous').disabled = position <= 0;
   get('next').disabled = position === results.length-1;
@@ -242,6 +286,7 @@ form.oninput = event=>{
 };
 get('q').oncompositionend = ()=>form.oninput();
 form.onreset = ()=>{
+  get('wenyan').open = false;
   pattern.fill('');
   setTimeout(()=>form.oninput(),0);
 };
