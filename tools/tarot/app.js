@@ -151,9 +151,8 @@ function deal(count, picks) {
       more.onclick = () => {
         const library = document.querySelector('#library');
         library.open = true;
-        suit.selectedIndex = packs.all.indexOf(drawn) < deck.length ? 0 :
-          Array.from(suit.options).findIndex(option => name.startsWith(option.value));
-        listCards(packs.all.indexOf(drawn));
+        resetFind();
+        openEntry(packs.all.indexOf(drawn));
         card.focus({preventScroll:true});
         library.scrollIntoView({block:'nearest'});
       };
@@ -193,7 +192,9 @@ function showCard() {
   entry.querySelector('img').src = 'icons/' + icon + '.svg';
   entry.querySelector('h2').textContent = name;
   entry.querySelector('.terms').textContent = keywords.get(icon);
-  entry.querySelector('small').textContent = englishName || '大阿卡纳 · ' + card.value;
+  const [title, terms] = englishCards.get(icon);
+  entry.querySelector('small').textContent = englishName || '大阿卡纳 ' + card.value + ' · ' + title;
+  document.querySelector('#englishTerms').textContent = terms;
   const [up, down] = entry.querySelectorAll('p');
   up.textContent = '正位 · ' + upright;
   down.textContent = '逆位 · ' + reversed;
@@ -208,6 +209,63 @@ function listCards(selected) {
   if (selected !== undefined) card.value = selected;
   showCard();
 }
+const findCard = document.querySelector('#findCard');
+const foundCards = document.querySelector('#foundCards');
+const findCount = document.querySelector('#findCount');
+const browse = document.querySelector('#library .fields');
+const aliases = {
+  wheel:'Wheel of Fortune', bell:'Judgment', moon:'The High Priestess 女教主',
+  'building-castle':'The Hierophant 教宗', flower:'皇后', heart:'恋爱者', hourglass:'吊人'
+};
+function normalizeCard(text) {
+  return text.normalize('NFKC').toLowerCase().replace(/pentacles?/g,'coins')
+    .replace(/钱币|金币|五角星币/g,'星币').replace(/(权杖|圣杯|宝剑|星币)皇后/g,'$1王后').trim();
+}
+function openEntry(i) {
+  suit.selectedIndex = i < deck.length ? 0 :
+    Array.from(suit.options).findIndex(option => packs.all[i][0].startsWith(option.value));
+  listCards(i);
+  for (const button of foundCards.children) {
+    button.setAttribute('aria-pressed', String(button.value === String(i)));
+  }
+}
+function resetFind() {
+  findCard.value = '';
+  foundCards.replaceChildren();
+  findCount.textContent = '';
+  browse.hidden = entry.hidden = false;
+}
+function searchCards() {
+  const query = normalizeCard(findCard.value);
+  if (!query) return resetFind();
+  const tokens = query.split(/\s+/);
+  const hits = [];
+  packs.all.forEach(([name,icon], i) => {
+    const [title, terms] = englishCards.get(icon);
+    const titles = [name,title,...title.split('/'),aliases[icon] || ''].map(normalizeCard);
+    const text = [...titles,normalizeCard(keywords.get(icon)),normalizeCard(terms)].join(' ');
+    if (tokens.every(token=>text.includes(token))) {
+      hits.push({i,name,priority:titles.includes(query) ? 0 : titles.some(t=>t.includes(query)) ? 1 : 2});
+    }
+  });
+  hits.sort((a,b)=>a.priority-b.priority);
+  browse.hidden = true;
+  entry.hidden = hits.length === 0;
+  foundCards.replaceChildren();
+  findCount.textContent = hits.length ? '找到 ' + hits.length + ' 张牌' : '没有匹配的牌，试试更短的词或清除搜索。';
+  for (const {i,name} of hits) {
+    const button = document.createElement('button');
+    button.value = i;
+    button.textContent = name;
+    button.onclick = () => openEntry(i);
+    foundCards.append(button);
+  }
+  if (hits.length) openEntry(hits[0].i);
+}
+findCard.oninput = event => { if (!event.isComposing) searchCards(); };
+findCard.oncompositionend = searchCards;
+document.querySelector('#clearFind').onclick = () => { resetFind(); findCard.focus(); };
+
 suit.onchange = () => listCards();
 card.onchange = showCard;
 listCards();
