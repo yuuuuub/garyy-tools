@@ -68,6 +68,7 @@ branches.forEach((name, i) => {
 
 // TaiBu Core classifier_pair, 4b2a51a (MIT, see TAIBU-LICENSE.txt).
 const cueGroups = {
+  方位:'西北乾 北坎 东北艮 西兑 东震 西南坤 南离 东南巽',
   天气:'晴离 雨坎 风巽 雷震 云乾',
   动物:'马乾 羊兑 雉离 龙震 鸡巽 猪坎 狗艮 牛坤 鱼坎 龟离 蟹离 鼠艮',
   器物与草木:'镜乾 刀兑 文书离 竹震 百草巽 蒺藜坎 门艮 书坤 车震 绳巽 乐器震 布坤',
@@ -91,14 +92,55 @@ for (const [label, items] of Object.entries(cueGroups)) {
 earth.append(...Array.from(sky.children, node => node.cloneNode(true)));
 earth.options[0].textContent = '后见';
 sceneHour.append(...Array.from(hour.options, node => node.cloneNode(true)));
+// TaiBu Core direction cues. Lay out north at the top without device sensors.
+const compass = byId('compass');
+let destination = sky;
+function assignTo(field) {
+  destination = field;
+  byId('assignSky').setAttribute('aria-pressed', field === sky);
+  byId('assignEarth').setAttribute('aria-pressed', field === earth);
+  for (const button of compass.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.value === field.value);
+    const marks = (button.value === sky.value ? '上' : '') + (button.value === earth.value ? '下' : '');
+    button.lastChild.textContent = marks ? marks + '卦' : '';
+  }
+  byId('dirHint').textContent = '上卦 · ' + (sky.value || '待选') + '　下卦 · ' + (earth.value || '待选');
+}
+byId('assignSky').onclick = () => assignTo(sky);
+byId('assignEarth').onclick = () => assignTo(earth);
+for (const item of cueGroups.方位.split(' ')) {
+  if (compass.children.length === 4) {
+    const center = document.createElement('span');
+    center.textContent = '北 ↑';
+    compass.append(center);
+  }
+  const name = item.slice(0,-1);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.value = name;
+  const sign = document.createElement('strong');
+  sign.textContent = '☰☱☲☳☴☵☶☷'[cueMap.get(name)-1] + ' ' + item.slice(-1);
+  button.append(name,sign,document.createElement('small'));
+  button.onclick = () => {
+    destination.value = name;
+    if (!sky.value || !earth.value) destination = sky.value ? earth : sky;
+    previewScenes();
+    clearReading();
+  };
+  compass.append(button);
+}
 function previewScenes() {
+  assignTo(destination);
   for (const field of [sky, earth]) {
     const n = cueMap.get(field.value);
     byId(field.id + 'Sign').textContent = n ? '☰☱☲☳☴☵☶☷'[n-1] + ' 乾兑离震巽坎艮坤'[n] + ' · ' + n : '待选';
   }
   byId('swap').disabled = !sky.value || !earth.value || sky.value === earth.value;
 }
-sky.onchange = earth.onchange = previewScenes;
+sky.onchange = earth.onchange = () => {
+  if (!sky.value || !earth.value) destination = sky.value ? earth : sky;
+  previewScenes();
+};
 byId('swap').onclick = () => {
   [sky.value, earth.value] = [earth.value, sky.value];
   previewScenes();
@@ -335,6 +377,7 @@ function calculate(event) {
 form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = () => {
+  destination = sky;
   setTimeout(previewScenes, 0);
   if (!timed && !written && !scenes) byId('example').textContent = '双数示例';
   clearReading();
