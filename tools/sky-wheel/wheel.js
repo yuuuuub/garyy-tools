@@ -234,6 +234,7 @@ function calculate() {
   const instant = new Date(dateField.value + 'T' + timeField.value + '+08:00');
   try {
     positions = atInstant(instant);
+    if (ingress.open) showMonth(chartMonthIndex());
     if (solarReturn.open) updateReturn();
     axes=city.value ? chartAxes(instant,Number(lat.value),Number(lon.value)) : null;
     renderHouses();
@@ -625,4 +626,76 @@ applyReturn.onclick = () => {
   if (!byId('comparison').hidden) byId('comparison').scrollIntoView({block:'start'});
 };
 
+// Astronomy Engine 2.1.19 (MIT). Use the wheel's UTC+8 and apparent longitude.
+// Each body moves forward by less than one 30-degree sign per day.
+function signChanges(year, month) {
+  const start = Date.UTC(year,month,1)/60000 - 480;
+  const end = Date.UTC(year,month+1,1)/60000 - 480;
+  const events = [];
+  for (const index of [0,1]) {
+    const signAt = minute => {
+      const vector = Astronomy.GeoVector(bodies[index][0],new Date(minute*60000),true);
+      return Math.floor(Astronomy.Ecliptic(vector).elon / 30);
+    };
+    // Include changes at 00:00, but leave next month's midnight to that month.
+    let previous = signAt(start-1);
+    for (let last=start+1439; last<end; last+=1440) {
+      const sign = signAt(last);
+      if (sign === previous) continue;
+      let lo = last-1440, hi = last;
+      while (hi-lo > 1) {
+        const mid = Math.floor((lo+hi)/2);
+        if (signAt(mid) === previous) lo = mid;
+        else hi = mid;
+      }
+      events.push({ms:hi*60000,index,previous,sign});
+      previous = sign;
+    }
+  }
+  return events.sort((a,b)=>a.ms-b.ms);
+}
+
+const ingress = byId('ingress');
+const chartMonthIndex = () => {
+  const [year,month] = dateField.value.split('-').map(Number);
+  return year*12+month-1;
+};
+let displayedMonth;
+function showMonth(value) {
+  const year = Math.floor(value/12), month = value%12;
+  const list = byId('entries');
+  if (value !== displayedMonth) {
+    const events = signChanges(year,month);
+    displayedMonth = value;
+    byId('monthLabel').textContent = year+' 年 '+(month+1)+' 月';
+    byId('prevMonth').disabled = value === 1900*12;
+    byId('nextMonth').disabled = value === 2100*12+11;
+    list.replaceChildren();
+    for (const {ms,index,previous,sign} of events) {
+      const button = document.createElement('button');
+      button.value = Motion.local(ms);
+      const stamp = document.createElement('span');
+      stamp.textContent = button.value.slice(5).replace('-','/');
+      const body = document.createElement('strong');
+      body.textContent = bodies[index][1];
+      if (index===0) button.className = 'sunEntry';
+      button.append(stamp,body,signs[previous]+' → '+signs[sign]);
+      button.onclick = () => {
+        selected = index;
+        jumpTo(ms);
+        byId('status').scrollIntoView({block:'start'});
+        byId('bodies').children[index].focus({preventScroll:true});
+      };
+      list.append(button);
+    }
+  }
+  const current = dateField.value+' '+timeField.value;
+  for (const button of list.children) button.setAttribute('aria-pressed',button.value===current);
+  byId('chartMonth').disabled = value===chartMonthIndex();
+}
+byId('ingressLink').onclick = () => { ingress.open = true; };
+ingress.ontoggle = () => { if (ingress.open) showMonth(chartMonthIndex()); };
+byId('prevMonth').onclick = () => showMonth(displayedMonth-1);
+byId('nextMonth').onclick = () => showMonth(displayedMonth+1);
+byId('chartMonth').onclick = () => showMonth(chartMonthIndex());
 now();
