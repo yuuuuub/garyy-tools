@@ -263,3 +263,108 @@ get('lineage').ontoggle=()=>{if(current && get('lineage').open) showFamily(curre
 window.addEventListener('hashchange',navigate);
 filterBook();
 navigate();
+
+// A round snapshots the filter and script so browsing doesn't change a question.
+function shuffled(items) {
+  const copy = items.slice();
+  for (let i=copy.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [copy[i],copy[j]] = [copy[j],copy[i]];
+  }
+  return copy;
+}
+
+function study(verse) {
+  const script = lang;
+  const label = get('stepLabel'), prompt = get('prompt'), answers = get('answers');
+  const verdict = get('verdict'), next = get('continueStudy');
+  get('round').hidden = false;
+  if (!results.length) {
+    label.textContent = '当前没有匹配的卦，请先放宽筛选条件。';
+    prompt.replaceChildren();
+    answers.replaceChildren();
+    verdict.replaceChildren();
+    next.hidden = true;
+    return;
+  }
+  const name = h => h.name[script];
+  const masked = (h,line) => line.text[script].replaceAll(name(h),'□');
+  const counts = new Map();
+  if (verse) {
+    for (const h of book.hexagrams) for (const line of h.lines) {
+      const clue = masked(h,line);
+      counts.set(clue,(counts.get(clue)||0)+1);
+    }
+  }
+  const pool = results.length >= 4 ? results : book.hexagrams;
+  let questions = shuffled(results).slice(0,5).map(h => {
+    const line = verse && shuffled(h.lines).find(l => {
+      const clue = masked(h,l);
+      return clue.length > 6 && counts.get(clue) === 1;
+    });
+    return {h,line};
+  });
+  let index=0, missed=[];
+  function show() {
+    const {h,line} = questions[index];
+    const tri = key => trigrams.get(key).name[script];
+    const pair = tri(h.trigrams.upper)+'上 · '+tri(h.trigrams.lower)+'下';
+    label.textContent = (verse?'读爻辞':'看卦象')+' · '+(index+1)+' / '+questions.length+'　这是哪一卦？';
+    prompt.replaceChildren();
+    answers.replaceChildren();
+    verdict.replaceChildren();
+    next.hidden = true;
+    if (line) {
+      prompt.textContent = line.label[script]+'　'+masked(h,line);
+    } else {
+      const bars = document.createElement('div');
+      bars.className = 'quizBars';
+      bars.setAttribute('role','img');
+      bars.setAttribute('aria-label','从初爻到上爻：'+Array.from(h.binary,b=>b==='1'?'阳':'阴').join('、'));
+      for (const bit of h.binary) {
+        const bar = document.createElement('i');
+        if (bit==='0') bar.className='yin';
+        bars.append(bar);
+      }
+      prompt.append(bars);
+    }
+    const others = shuffled(pool.filter(item=>item!==h)).slice(0,3);
+    for (const option of shuffled([h,...others])) {
+      const button = document.createElement('button');
+      button.textContent = name(option)+'卦';
+      if (option===h) button.className = 'solution';
+      button.onclick = () => {
+        for (const b of answers.children) b.disabled = true;
+        if (option!==h) {
+          missed.push(questions[index]);
+          button.className='wrong';
+        }
+        const heading = document.createElement('strong');
+        heading.textContent = (option===h?'答对了':'再看一看')+' · 第'+h.number+'卦 '+name(h)+' · '+pair;
+        const text = document.createElement('p');
+        text.textContent = line ? line.label[script]+'　'+line.text[script] : '卦辞　'+h.judgment[script];
+        if (++index===questions.length) {
+          text.append('　答对 '+(index-missed.length)+' / '+index+' 题。');
+        }
+        verdict.append(heading,text);
+        next.textContent = index < questions.length ? '下一题' : missed.length ? '重练错题' : '再来一轮';
+        next.hidden = false;
+        next.focus({preventScroll:true});
+      };
+      answers.append(button);
+    }
+    label.focus({preventScroll:true});
+  }
+  next.onclick = () => {
+    if (index===questions.length) {
+      if (!missed.length) return study(verse);
+      questions=missed;
+      missed=[];
+      index=0;
+    }
+    show();
+  };
+  show();
+}
+get('byShape').onclick = () => study(false);
+get('byVerse').onclick = () => study(true);
