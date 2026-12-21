@@ -217,7 +217,47 @@ function preview() {
 }
 verseInput.oninput = preview;
 
+// TaiBu Core count_with_time, 4b2a51a (MIT, TAIBU-LICENSE.txt).
+const quantity = byId('quantity'), category = byId('category'), countHour = byId('countHour');
+countHour.append(...Array.from(hour.options, node => node.cloneNode(true)));
+let counting = false;
+function countNumbers(h = Number(countHour.value)) {
+  const first = Number(quantity.value), total = first+h;
+  const sound = category.value === 'sound';
+  return {first, second:sound ? total : h, total,
+    source:(sound ? '声数' : '物数') + ' · ' + first + (sound ? ' 声' : ' 件') + ' · ' + branches[h-1] + '时',
+    steps:'数量 ' + first + ' 加时支数 ' + h + ' 得 ' + total + '。'};
+}
+function previewCount() {
+  const sound = category.value === 'sound';
+  byId('example').textContent = sound ? '钟声示例' : '物数示例';
+  byId('countRule').textContent = sound ? '听到一声点一次，无需麦克风。声数取上卦，声数加时支数取下卦。' :
+    '看到一件点一次，也可直接输入。件数取上卦，时支数取下卦。';
+  const n = Number(quantity.value);
+  const valid = quantity.validity.valid && n > 0;
+  byId('subtract').disabled = !valid;
+  byId('tap').disabled = valid && n >= 999999999;
+  const hint = byId('countHint');
+  if (!valid || !countHour.value) {
+    hint.textContent = !valid ? '数量范围 1 至 999999999。' : '请选择时辰。';
+    return;
+  }
+  const {first,second,total} = countNumbers();
+  hint.textContent = '上卦取 ' + first + ' · 下卦取 ' + second + ' · 动爻取 ' + total;
+}
+for (const input of [quantity,category,countHour]) input.oninput = previewCount;
+function stepCount(delta) {
+  const n = quantity.validity.valid ? Number(quantity.value) : 0;
+  quantity.value = String(Math.max(0,n+delta));
+  clearReading();
+  previewCount();
+}
+byId('subtract').onclick = () => stepCount(-1);
+byId('tap').onclick = () => stepCount(1);
+
 function switchMode(mode) {
+  counting = mode === 'counting';
+  byId('countFields').hidden = byId('countFields').disabled = !counting;
   scenes = mode === 'cues';
   byId('scenes').hidden = byId('scenes').disabled = !scenes;
   if (scenes) {
@@ -231,10 +271,14 @@ function switchMode(mode) {
   clearReading();
   for (const button of byId('modes').children) button.setAttribute('aria-pressed', button.id === mode);
   byId('written').hidden = byId('written').disabled = !written;
-  byId('numeric').hidden = byId('numeric').disabled = timed || written || scenes;
+  byId('numeric').hidden = byId('numeric').disabled = timed || written || scenes || counting;
   byId('timed').hidden = byId('timed').disabled = !timed;
   byId('now').hidden = !timed;
   byId('example').textContent = timed ? '观梅占示例' : written ? '诗句示例' : scenes ? '雨竹示例' : third.value ? '三数示例' : '双数示例';
+  if (counting) {
+    if (!countHour.value) countHour.value = Math.floor((new Date(Date.now()+8*3600000).getUTCHours()+1)/2)%12+1;
+    previewCount();
+  }
   if (timed && !date.value && !hour.value) setNow();
 }
 
@@ -283,7 +327,8 @@ function compareHours(first) {
       button.type = 'button';
       button.append(name + '时', document.createElement('strong'), document.createElement('small'));
       button.onclick = () => {
-        hour.value = i+1;
+        (counting ? countHour : hour).value = i+1;
+        if (counting) previewCount();
         form.requestSubmit();
       };
       grid.append(button);
@@ -291,10 +336,10 @@ function compareHours(first) {
   }
   Array.from(grid.children).forEach((button,i) => {
     const sum = first+i+1;
-    const {original, changed, moving} = derive(first,sum,sum);
+    const {original, changed, moving} = derive(first,counting ? countNumbers(i+1).second : sum,sum);
     button.querySelector('strong').textContent = original.name.zh_hans + ' → ' + changed.name.zh_hans;
     button.querySelector('small').textContent = original.lines[moving-1].label.zh_hans + '动';
-    button.setAttribute('aria-pressed', Number(hour.value) === i+1);
+    button.setAttribute('aria-pressed', Number(counting ? countHour.value : hour.value) === i+1);
   });
 }
 
@@ -330,29 +375,30 @@ function calculate(event) {
     verseInput.focus();
     return;
   }
-  const {first,second,source,steps,total:cueTotal} = scenes ? sceneNumbers() : timed ? timeNumbers() : written ? words : {
+  const {first,second,source,steps,total:cueTotal} = counting ? countNumbers() : scenes ? sceneNumbers() : timed ? timeNumbers() : written ? words : {
     first:Number(form.elements.upper.value), second:Number(form.elements.lower.value), source:'', steps:''
   };
   if (!first || !second) {
-    status.textContent = '请输入两个大于零的整数。';
+    status.textContent = counting ? '数量须大于零。' : '请输入两个大于零的整数。';
     return;
   }
   // TaiBu Core number_triplet (MIT): only the third value sets the changing line.
-  const numeric = !timed && !written && !scenes;
+  const numeric = !timed && !written && !scenes && !counting;
   const triplet = numeric && third.value !== '';
   if (triplet && !Number(third.value)) {
     status.textContent = '动爻数须大于零，或留空使用双数法。';
     third.focus();
     return;
   }
-  const total = scenes ? cueTotal : timed ? second : triplet ? Number(third.value) : first + second;
+  const total = scenes || counting ? cueTotal : timed ? second : triplet ? Number(third.value) : first + second;
   const {upper,lower,moving,original,inner,changed} = derive(first,second,total);
   byId('alternates').hidden = !numeric;
   if (numeric) compareChanges(first,second,moving);
   byId('source').hidden = !source;
-  byId('compare').hidden = !timed;
+  byId('compare').hidden = !timed && !counting;
+  byId('compare').querySelector('.note').textContent = (counting ? '保持数量不变。' : '同一农历日，上卦不变。') + '点选时辰，对照本卦、变卦和动爻。箭头从本卦指向变卦。';
   byId('source').textContent = source;
-  if (timed) compareHours(first);
+  if (timed || counting) compareHours(first);
   const line = original.lines.find(item => item.position === moving);
   const [body, use] = moving <= 3 ? [upper, lower] : [lower, upper];
   byId('figures').replaceChildren();
@@ -361,7 +407,7 @@ function calculate(event) {
   addFigure('互卦', inner);
   addFigure('变卦', changed);
   byId('math').textContent = steps + first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
-    '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed ? '动爻取数 ' : triplet ? '三数法取第三数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
+    '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed || counting ? '动爻取数 ' : triplet ? '三数法取第三数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
   byId('relation').textContent = '体卦 · ' + describe(body) + '　用卦 · ' + describe(use);
   byId('moving').textContent = original.name.zh_hans + '卦 · ' + line.label.zh_hans;
   byId('verse').textContent = line.text.zh_hans;
@@ -378,13 +424,17 @@ form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = () => {
   destination = sky;
-  setTimeout(previewScenes, 0);
-  if (!timed && !written && !scenes) byId('example').textContent = '双数示例';
+  setTimeout(() => { previewScenes(); if (counting) previewCount(); }, 0);
+  if (!timed && !written && !scenes && !counting) byId('example').textContent = '双数示例';
   clearReading();
   split.replaceChildren();
 };
 byId('example').onclick = () => {
-  if (scenes) {
+  if (counting) {
+    quantity.value = '5';
+    countHour.value = '7';
+    previewCount();
+  } else if (scenes) {
     sky.value = '雨';
     earth.value = '竹';
     sceneHour.value = '3';
