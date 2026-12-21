@@ -254,6 +254,35 @@ function showPairs(original, changed, base, target, parent) {
     (columns.length === 2 ? '之卦按变化后的上下卦重新纳甲，静爻的地支也可能改变。' : '六爻皆静，只列本卦。'), panel);
 }
 
+// Five-element cycles from dsh-liuyao lib/engine/tables.js (MIT).
+// Only compare a moving line with its own transformed branch.
+function movingRelations(original, changed, base, target) {
+  const generates = {木:'火',火:'土',土:'金',金:'水',水:'木'};
+  const controls = {木:'土',土:'水',水:'火',火:'金',金:'木'};
+  const moves = [];
+  base.forEach((pair,i) => {
+    if (original.binary[i] === changed.binary[i]) return;
+    const a = Najia.elementOfBranch(pair[1]);
+    const b = Najia.elementOfBranch(target[i][1]);
+    const from = pair[1] + a, to = target[i][1] + b;
+    let label, reason;
+    if (a === b) {
+      label = '比和';
+      reason = '动爻与变爻五行同属' + a;
+    } else if (generates[b] === a || controls[b] === a) {
+      const action = generates[b] === a ? '生' : '克';
+      label = '回头' + action;
+      reason = '变爻' + to + action + '动爻' + from;
+    } else {
+      const action = generates[a] === b ? '生' : '克';
+      label = '动' + action + '变';
+      reason = '动爻' + from + action + '变爻' + to;
+    }
+    moves.push({i,from,to,label,reason});
+  });
+  return moves;
+}
+
 function showNajia(original, changed) {
   const branches = hex => {
     const bits = Array.from(hex.binary, Number);
@@ -296,6 +325,26 @@ function showNajia(original, changed) {
   const detail = displayText('p', '', section);
   detail.id = 'lineDetail';
   detail.setAttribute('aria-live','polite');
+  const moves = movingRelations(original, changed, base, target);
+  const moveList = displayText('details', '', section);
+  moveList.id = 'movingPairs';
+  moveList.hidden = !moves.length;
+  displayText('summary', '动爻生克 · ' + moves.length + ' 处变化', moveList);
+  displayText('p', '从初爻往上列。箭头表示动爻变成同位变爻，生克方向见右侧。点一行查看推导。', moveList).className = 'note';
+  const moveInfo = displayText('p', '', moveList);
+  moveInfo.id = 'moveInfo';
+  moveInfo.setAttribute('role','status');
+  for (const move of moves) {
+    const button = document.createElement('button');
+    button.value = move.i;
+    button.setAttribute('aria-controls','moveInfo lineDetail');
+    displayText('span', positions[move.i], button);
+    displayText('strong', move.from + ' → ' + move.to, button);
+    displayText('span', move.label, button);
+    button.onclick = () => choose(move.i);
+    moveList.insertBefore(button,moveInfo);
+  }
+  if (moves.length) displayText('p', '变爻生、克原动爻，分别称回头生、回头克。反向记作动生变、动克变。同五行记为比和。只比较同位地支，不据此判断吉凶。',moveList).className = 'note';
   const relations = {兄弟:'与卦宫五行相同',父母:'生宫',子孙:'受宫所生',妻财:'受宫所克',官鬼:'克宫'};
   const describe = pair => {
     const element = Najia.elementOfBranch(pair[1]);
@@ -326,6 +375,9 @@ function showNajia(original, changed) {
   const spirit = i => day ? spirits[(day.start + i) % 6] : '—';
   function choose(i) {
     selected = i;
+    const move = moves.find(item => item.i === i);
+    for (const b of moveList.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.value) === i));
+    moveInfo.textContent = positions[i] + (move ? ' · ' + move.reason + '，记为' + move.label + '。' : '为静爻，无同位变化。');
     for (const row of rows.children) row.setAttribute('aria-pressed', String(Number(row.value) === i));
     for (const button of hiddenKin.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(Number(button.value) === i));
@@ -334,6 +386,7 @@ function showNajia(original, changed) {
     const moving = original.binary[i] !== changed.binary[i];
     detail.textContent = positions[i] + role + ' · ' + describe(base[i]).reason + '。' +
       (moving ? '动而化' + target[i] + '，' + describe(target[i]).reason + '。' : '');
+    if (move) detail.append(move.reason + '，记为' + move.label + '。');
     if (hidden[i]) {
       const fu = describe(hidden[i]);
       const fei = describe(base[i]);
