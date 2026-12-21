@@ -362,6 +362,50 @@ function compareChanges(first, second, moving) {
   }
 }
 
+// TaiBu Core 4b2a51a: getRelation, seasonal states and stage selection (MIT).
+const season = byId('season');
+const phases = '木火土金水';
+const monthElements = '水土木木土火火土金金土水';
+branches.forEach((branch,i) => season.add(new Option(branch+'月 · '+monthElements[i]+'旺',branch)));
+const distance = (from,to) => (phases.indexOf(to)-phases.indexOf(from)+5)%5;
+function prepareStages(body,use,inner,changed,moving) {
+  const panel = byId('interactions');
+  const bodySide = moving<=3 ? 'upper' : 'lower';
+  const useSide = moving<=3 ? 'lower' : 'upper';
+  const side = key => key==='upper' ? '上' : '下';
+  const at = (hex,key) => trigrams.get(hex.trigrams[key]);
+  const stages = [
+    ['用卦',use], ['体互',at(inner,bodySide)],
+    ['用互',at(inner,useSide)], ['变卦',at(changed,useSide)]
+  ];
+  const base = elements[body.key];
+  function draw() {
+    if (!panel.open) return;
+    const dominant = monthElements[branches.indexOf(season.value)];
+    const state = element => dominant ? '旺相死囚休'[distance(dominant,element)] : '';
+    byId('bodySide').textContent = '动爻在'+side(useSide)+'卦，取'+side(bodySide)+'卦'+describe(body)+'为体。下表均与体卦对照。';
+    const table = byId('stageTable');
+    table.replaceChildren();
+    const title = document.createElement('strong');
+    title.textContent = '体卦 · '+describe(body)+(dominant ? '　'+season.value+'月为'+state(base) : '');
+    table.append(title);
+    for (const [name,trigram] of stages) {
+      const element = elements[trigram.key];
+      const other = name === '用卦' ? '用' : name === '变卦' ? '变' : name;
+      const rel = ['比和','体生'+other,'体克'+other,other+'克体',other+'生体'][distance(base,element)];
+      const row = document.createElement('div');
+      for (const text of [name,describe(trigram),rel,state(element)]) {
+        const cell = document.createElement('span');
+        cell.textContent = text;
+        row.append(cell);
+      }
+      table.append(row);
+    }
+  }
+  panel.ontoggle = season.onchange = draw;
+  draw();
+}
+
 function calculate(event) {
   event.preventDefault();
   clearReading();
@@ -408,6 +452,7 @@ function calculate(event) {
   addFigure('变卦', changed);
   byId('math').textContent = steps + first + ' 取' + upper.name.zh_hans + '，' + second + ' 取' + lower.name.zh_hans +
     '。' + (scenes ? '加时支数 ' + sceneHour.value + '，合计 ' : timed || counting ? '动爻取数 ' : triplet ? '三数法取第三数 ' : '两数和为 ') + total + '，自下而上第 ' + moving + ' 爻动。';
+  prepareStages(body,use,inner,changed,moving);
   byId('relation').textContent = '体卦 · ' + describe(body) + '　用卦 · ' + describe(use);
   byId('moving').textContent = original.name.zh_hans + '卦 · ' + line.label.zh_hans;
   byId('verse').textContent = line.text.zh_hans;
@@ -424,6 +469,7 @@ form.onsubmit = calculate;
 form.oninput = clearReading;
 form.onreset = () => {
   destination = sky;
+  season.value = '';
   setTimeout(() => { previewScenes(); if (counting) previewCount(); }, 0);
   if (!timed && !written && !scenes && !counting) byId('example').textContent = '双数示例';
   clearReading();
