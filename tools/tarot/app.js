@@ -264,8 +264,42 @@ pack.onchange = () => deal(positions.length);
 const suit = document.querySelector('#suit');
 const card = document.querySelector('#card');
 const entry = document.querySelector('#entry');
+const facets = document.querySelector('#facets');
+function showPerspectives(name,icon) {
+  const list = document.querySelector('#facetList');
+  const status = document.querySelector('#facetStatus');
+  status.textContent = '';
+  list.replaceChildren();
+  perspectives.get(icon).forEach(([cn,en],index)=>{
+    const label = index ? '阴影' : '光面';
+    const box = document.createElement('div');
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    const meaning = document.createElement('p');
+    meaning.textContent = cn;
+    const source = document.createElement('small');
+    source.lang = 'en';
+    source.textContent = en;
+    const add = document.createElement('button');
+    add.textContent = '写入手札';
+    add.setAttribute('aria-label','将'+name+label+'写入手札');
+    add.onclick = () => {
+      draft.value += (draft.value ? '\n\n' : '') + name+' · '+label+'\n'+cn+'\n'+en;
+      draft.oninput();
+      status.textContent = '已追加「'+name+' · '+label+'」。 ';
+      const link = document.createElement('a');
+      link.href = '#journal';
+      link.textContent = '查看草稿 ↑';
+      link.onclick = () => {journal.open = true;};
+      status.append(link);
+    };
+    box.append(heading,meaning,source,add);
+    list.append(box);
+  });
+}
 function showCard() {
   const [name, icon, upright, reversed, englishName] = packs.all[card.value];
+  showPerspectives(name,icon);
   entry.querySelector('img').src = 'icons/' + icon + '.svg';
   entry.querySelector('h2').textContent = name;
   entry.querySelector('.terms').textContent = keywords.get(icon);
@@ -310,7 +344,7 @@ function resetFind() {
   findCard.value = '';
   foundCards.replaceChildren();
   findCount.textContent = '';
-  browse.hidden = entry.hidden = false;
+  browse.hidden = entry.hidden = facets.hidden = false;
 }
 function searchCards() {
   const query = normalizeCard(findCard.value);
@@ -320,14 +354,14 @@ function searchCards() {
   packs.all.forEach(([name,icon], i) => {
     const [title, terms] = englishCards.get(icon);
     const titles = [name,title,...title.split('/'),aliases[icon] || ''].map(normalizeCard);
-    const text = [...titles,normalizeCard(keywords.get(icon)),normalizeCard(terms)].join(' ');
+    const text = [...titles,normalizeCard(keywords.get(icon)),normalizeCard(terms),normalizeCard(perspectives.get(icon).flat().join(' '))].join(' ');
     if (tokens.every(token=>text.includes(token))) {
       hits.push({i,name,priority:titles.includes(query) ? 0 : titles.some(t=>t.includes(query)) ? 1 : 2});
     }
   });
   hits.sort((a,b)=>a.priority-b.priority);
   browse.hidden = true;
-  entry.hidden = hits.length === 0;
+  facets.hidden = entry.hidden = hits.length === 0;
   foundCards.replaceChildren();
   findCount.textContent = hits.length ? '找到 ' + hits.length + ' 张牌' : '没有匹配的牌，试试更短的词或清除搜索。';
   for (const {i,name} of hits) {
