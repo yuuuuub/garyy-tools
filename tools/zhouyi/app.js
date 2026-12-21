@@ -3,10 +3,28 @@ const get = id => document.getElementById(id);
 const article = document.querySelector('article');
 const trigrams = new Map(book.trigrams.map(t => [t.key,t]));
 const names = ['天','泽','火','雷','风','水','山','地'];
+// Wengua 0.5.0 names and readings (CC BY-SA 4.0). Combine the two images
+// in upper/lower order, except the eight pure hexagrams, e.g. 乾为天.
+const images = new Map(book.trigrams.map((t,i)=>[t.key,i]));
+function longName(h,script) {
+  const {upper,lower} = h.trigrams;
+  const traditional = script === 'zh_hant';
+  const image = key => (traditional ? '天澤火雷風水山地' : names)[images.get(key)];
+  if (upper===lower) return h.name[script]+(traditional?'為':'为')+image(upper);
+  return image(upper)+image(lower)+h.name[script];
+}
+function pinyinKey(text) {
+  return text.normalize('NFKD').toLowerCase().replace(/u\u0308/g,'v').replace(/[\s'’−-]/g,'');
+}
+const unaccented = text => text.replace(/[\u0300\u0301\u0304\u030c]/g,'');
+const sounds = new Map(book.hexagrams.map(h=>{
+  const key = pinyinKey(h.name.pinyin);
+  return [h,[key,unaccented(key)]];
+}));
 let lang = 'zh_hans';
 let current;
 const rows = h => h.use_line ? [...h.lines,h.use_line] : h.lines;
-const texts = h => [h.name,h.judgment,h.tuan,h.image,...(h.wenyan || []),...rows(h).flatMap(l=>[l.text,l.xiao_xiang])];
+const texts = h => [h.name,{zh_hans:longName(h,"zh_hans"),zh_hant:longName(h,"zh_hant")},h.judgment,h.tuan,h.image,...(h.wenyan || []),...rows(h).flatMap(l=>[l.text,l.xiao_xiang])];
 const index = new Map(book.hexagrams.map(h=>[h,texts(h)]));
 const byBits = new Map(book.hexagrams.map(h=>[h.binary,h]));
 let results = [];
@@ -140,6 +158,8 @@ function readEntry(h,focus=false) {
   article.hidden = false;
   get('number').textContent = '周易 · 第 '+h.number+' 卦';
   article.querySelector('h2').textContent = h.name[lang]+'卦';
+  get('pronunciation').textContent = h.name.pinyin;
+  get('fullName').textContent = longName(h,lang);
   const trigram = key => trigrams.get(key).name[lang];
   get('pair').textContent = trigram(h.trigrams.upper)+'上 · '+trigram(h.trigrams.lower)+'下';
   get('diagram').replaceChildren();
@@ -235,11 +255,12 @@ get('readMatch').onclick = () => {
 
 function filterBook(preferred) {
   const q = get('q').value.trim();
+  const sound = pinyinKey(q);
   const family = families.get(get('palace').value);
   const matches = (family || book.hexagrams).filter(h=>
     pattern.every((bit,i)=>!bit || h.binary[i]===bit) &&
     ['upper','lower'].every(id=>!get(id).value || get(id).value===h.trigrams[id]) &&
-    (!q || (/^\d+$/.test(q) ? h.number===Number(q) :
+    (!q || (/^\d+$/.test(q) ? h.number===Number(q) : sounds.get(h).includes(sound) ||
       index.get(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
   results = matches;
   syncPicker(matches);
@@ -319,7 +340,8 @@ function shuffled(items) {
   return copy;
 }
 
-function study(verse) {
+function study(mode) {
+  const verse = mode==='verse', sound = mode==='sound';
   const script = lang;
   const label = get('stepLabel'), prompt = get('prompt'), answers = get('answers');
   const verdict = get('verdict'), next = get('continueStudy');
@@ -354,12 +376,22 @@ function study(verse) {
     const {h,line} = questions[index];
     const tri = key => trigrams.get(key).name[script];
     const pair = tri(h.trigrams.upper)+'上 · '+tri(h.trigrams.lower)+'下';
-    label.textContent = (verse?'读爻辞':'看卦象')+' · '+(index+1)+' / '+questions.length+'　这是哪一卦？';
+    label.textContent = (sound?'看拼音':verse?'读爻辞':'看卦象')+' · '+(index+1)+' / '+questions.length+'　这是哪一卦？';
     prompt.replaceChildren();
     answers.replaceChildren();
     verdict.replaceChildren();
     next.hidden = true;
-    if (line) {
+    if (sound) {
+      const pronunciation = document.createElement('strong');
+      pronunciation.lang = 'zh-Latn';
+      pronunciation.textContent = h.name.pinyin;
+      prompt.append(pronunciation);
+      if (book.hexagrams.some(other=>other!==h && other.name.pinyin===h.name.pinyin)) {
+        const clue = document.createElement('small');
+        clue.textContent = '同音提示 · '+pair;
+        prompt.append(clue);
+      }
+    } else if (line) {
       prompt.textContent = line.label[script]+'　'+masked(h,line);
     } else {
       const bars = document.createElement('div');
@@ -386,6 +418,7 @@ function study(verse) {
         }
         const heading = document.createElement('strong');
         heading.textContent = (option===h?'答对了':'再看一看')+' · 第'+h.number+'卦 '+name(h)+' · '+pair;
+        if (sound) heading.append(' · '+longName(h,script));
         const text = document.createElement('p');
         text.textContent = line ? line.label[script]+'　'+line.text[script] : '卦辞　'+h.judgment[script];
         if (++index===questions.length) {
@@ -402,7 +435,7 @@ function study(verse) {
   }
   next.onclick = () => {
     if (index===questions.length) {
-      if (!missed.length) return study(verse);
+      if (!missed.length) return study(mode);
       questions=missed;
       missed=[];
       index=0;
@@ -411,5 +444,7 @@ function study(verse) {
   };
   show();
 }
-get('byShape').onclick = () => study(false);
-get('byVerse').onclick = () => study(true);
+get('byShape').onclick = () => study('shape');
+get('byVerse').onclick = () => study('verse');
+
+get('bySound').onclick = () => study('sound');
