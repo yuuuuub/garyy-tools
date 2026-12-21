@@ -72,6 +72,7 @@ function calculate() {
   renderRelations(chart, keys, labels);
   prepareGrowth(chart.getDayGan(), pairs);
   prepareXun(chart, keys, labels, pairs);
+  preparePairing(pairs, labels);
   renderAuxiliary(chart);
   prepareCycles(chart);
   feedback.textContent = '';
@@ -176,6 +177,7 @@ form.onreset = () => {
   clearCycles();
   clearGrowth();
   clearXun();
+  clearPairing();
   document.querySelector("#auxiliary").open = false;
   document.querySelector("#auxChoices").replaceChildren();
   document.querySelector("#auxSteps").replaceChildren();
@@ -595,4 +597,71 @@ function renderAuxiliary(chart) {
     choices.append(button);
   }
   choices.querySelector('[value="' + previous + '"]').click();
+}
+
+const pairing = document.querySelector('#pairing');
+const pairTabs = document.querySelector('#pairTabs');
+const pairRows = document.querySelector('#pairRows');
+
+function clearPairing() {
+  pairing.ontoggle = null;
+  pairing.open = false;
+  pairTabs.replaceChildren();
+  pairRows.replaceChildren();
+}
+
+// 6tail lunar-javascript 1.7.9 (MIT). GAN/ZHI start with an empty entry,
+// whereas the three partner tables use zero-based indices.
+function pillarLinks(pairs, index) {
+  const {GAN, ZHI, HE_GAN_5, HE_ZHI_6, CHONG} = LunarUtil;
+  return [
+    ['天干五合', 0, GAN, HE_GAN_5],
+    ['地支六合', 1, ZHI, HE_ZHI_6],
+    ['地支六冲', 1, ZHI, CHONG]
+  ].map(([title, part, cycle, table]) => {
+    const source = pairs[index][part];
+    const partner = table[cycle.indexOf(source)-1];
+    const matches = [];
+    pairs.forEach((pair,i) => {
+      if (i !== index && pair[part] === partner) matches.push(i);
+    });
+    return {title, source, partner, matches};
+  });
+}
+
+function preparePairing(pairs, labels) {
+  const last = pairTabs.querySelector('[aria-pressed=true]')?.value ?? '2';
+  pairTabs.replaceChildren();
+  pairRows.replaceChildren();
+  function select(index) {
+    for (const b of pairTabs.children) b.setAttribute('aria-pressed', String(+b.value === index));
+    pairRows.replaceChildren();
+    for (const {title, source, partner, matches} of pillarLinks(pairs,index)) {
+      const row = document.createElement('div');
+      const rule = document.createElement('span');
+      rule.textContent = title;
+      const link = document.createElement('strong');
+      link.textContent = source + (title === '地支六冲' ? '冲' : '合') + partner;
+      const found = document.createElement('span');
+      found.textContent = matches.length ? matches.map(i=>labels[i]+pairs[i]).join('、') : '其余三柱未见'+partner;
+      row.classList.toggle('matched', matches.length > 0);
+      row.append(rule, link, found);
+      pairRows.append(row);
+    }
+  }
+  function draw() {
+    if (!pairing.open || pairTabs.childElementCount) return;
+    pairs.forEach((pair,i)=>{
+      const button = document.createElement('button');
+      button.value = i;
+      const name = document.createElement('strong');
+      name.textContent = pair;
+      button.append(labels[i], name);
+      button.onclick = () => select(i);
+      pairTabs.append(button);
+    });
+    select(Number(last));
+  }
+  pairing.ontoggle = draw;
+  draw();
 }
