@@ -21,11 +21,57 @@ function displayText(tag, text, parent = reading) {
   return element;
 }
 
+// Adapted from Wengua js/src/selection.ts (MIT, ../plum-oracle/LICENSE.txt).
+// The source stores the first (bottom) line at index zero.
+function selectPassages(base, target) {
+  const moving = [], still = [];
+  for (let i=0; i<6; i++) {
+    (base.binary[i] === target.binary[i] ? still : moving).push(i);
+  }
+  const pick = (hex, line, role='主读') => ({
+    role, name:hex.name.zh_hans, label:line ? line.label.zh_hans : '卦辞',
+    text:line ? line.text.zh_hans : hex.judgment.zh_hans
+  });
+  const count = moving.length;
+  const rules = [
+    '六爻皆静，读本卦卦辞。',
+    '一爻变，读本卦这一动爻的爻辞。',
+    '两爻变，读本卦两条动爻的爻辞，以位置较高的一爻为主。',
+    '三爻变，对读两卦卦辞。本卦为贞，之卦为悔。',
+    '四爻变，读之卦两条未变爻的爻辞，以位置较低的一爻为主。',
+    '五爻变，读之卦唯一未变爻的爻辞。',
+    base.use_line ? '六爻皆变，乾卦读用九，坤卦读用六。' : '六爻皆变，本卦非乾坤，读之卦卦辞。'
+  ];
+  let texts;
+  if (!count) texts = [pick(base)];
+  else if (count<=2) texts = moving.slice().reverse().map((i,j)=>pick(base,base.lines[i],j?'辅读':'主读'));
+  else if (count===3) texts = [pick(base,null,'贞'),pick(target,null,'悔')];
+  else if (count<6) texts = still.map((i,j)=>pick(target,target.lines[i],j?'辅读':'主读'));
+  else texts = [base.use_line ? pick(base,base.use_line) : pick(target)];
+  return {count,rule:rules[count],texts};
+}
+
+function showPassages(base,target) {
+  const {count,rule,texts} = selectPassages(base,target);
+  const panel = displayText('details','');
+  panel.id = 'passageGuide';
+  const summary = displayText('summary','朱熹取辞 · '+(count ? count+' 爻动' : '静卦'),panel);
+  displayText('small',texts.map(t=>t.name+'卦'+t.label).join('、'),summary);
+  displayText('p',rule,panel);
+  for (const item of texts) {
+    const block = displayText('section','',panel);
+    displayText('strong',item.role+' · '+item.name+'卦'+item.label,block);
+    displayText('p',item.text,block);
+  }
+  displayText('p','据《易学启蒙·考变占》的通行取辞法选读。不同流派取法有别，可与下方完整卦例对照。',panel).className='note';
+}
+
 function showReading() {
   const original = hexagrams.get(values.map(value => value % 2).join(''));
   const changed = hexagrams.get(values.map(value => Number(value === 6 || value === 7)).join(''));
   reading.replaceChildren();
   reading.hidden = false;
+  showPassages(original,changed);
   displayText('h2', '本卦 · 第' + original.number + '卦 ' + original.name.zh_hans);
   displayText('p', '卦辞　' + original.judgment.zh_hans);
   displayText('p', '象曰　' + original.image.zh_hans);
