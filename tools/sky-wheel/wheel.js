@@ -138,8 +138,31 @@ function findAspect(a,b,orb) {
   const angle = separation(a.longitude,b.longitude);
   for (const [target,name] of aspects) {
     const deviation = Math.abs(angle-target);
-    if (deviation <= orb) return {a,b,angle,name,deviation};
+    if (deviation <= orb) return {a,b,angle,name,target,deviation};
   }
+}
+
+const trendFilter = byId('trendFilter'), chartOrb = byId('chartOrb');
+const wrapAngle = angle => (angle + 540) % 360 - 180;
+
+// Central difference in degrees/day. Unwrap each body's motion at 0° Aries.
+// Cache the samples on the chart so filters and theme changes don't recompute them.
+function chartPositions(instant) {
+  const chart = atInstant(instant);
+  const before = atInstant(new Date(instant.getTime()-60000));
+  const after = atInstant(new Date(instant.getTime()+60000));
+  for (const body of chart) {
+    body.speed = 720 * wrapAngle(after[body.index].longitude-before[body.index].longitude);
+  }
+  return chart;
+}
+
+function aspectTrend({a,b,angle,target,deviation}) {
+  if (deviation < 0.005) return '近精确';
+  const relative = b.speed-a.speed;
+  if (Math.abs(relative) < 0.001) return '近静止';
+  const angleRate = Math.sign(wrapAngle(b.longitude-a.longitude)) * relative;
+  return (angle-target)*angleRate < 0 ? '入相' : '出相';
 }
 
 function currentAspects() {
@@ -147,8 +170,10 @@ function currentAspects() {
   for (const a of positions) {
     for (const b of positions.slice(a.index + 1)) {
       if (selected !== null && selected !== a.index && selected !== b.index) continue;
-      const pair = findAspect(a,b,5);
-      if (pair) pairs.push(pair);
+      const pair = findAspect(a,b,Number(chartOrb.value));
+      if (!pair) continue;
+      pair.trend = aspectTrend(pair);
+      if (!trendFilter.value || pair.trend === trendFilter.value) pairs.push(pair);
     }
   }
   return pairs.sort((a, b) => a.deviation - b.deviation);
@@ -213,7 +238,7 @@ function refresh() {
   for (const pair of pairs) {
     const row = document.createElement('p');
     const label = document.createElement('b');
-    label.textContent = pair.name;
+    label.textContent = pair.name + ' · ' + pair.trend;
     const numbers = document.createElement('span');
     numbers.textContent = pair.angle.toFixed(2) + '° · 偏差 ' + pair.deviation.toFixed(2) + '°';
     row.append(pair.a.name + ' / ' + pair.b.name, label, numbers);
@@ -233,7 +258,7 @@ function calculate() {
   if (!form.reportValidity()) return;
   const instant = new Date(dateField.value + 'T' + timeField.value + '+08:00');
   try {
-    positions = atInstant(instant);
+    positions = chartPositions(instant);
     if (ingress.open) showMonth(chartMonthIndex());
     if (solarReturn.open) updateReturn();
     axes=city.value ? chartAxes(instant,Number(lat.value),Number(lon.value)) : null;
@@ -287,6 +312,13 @@ form.oninput = () => {
 form.onsubmit = event => {
   event.preventDefault();
   calculate();
+};
+trendFilter.onchange = chartOrb.onchange = refresh;
+byId('allPairs').onclick = () => {
+  selected = null;
+  trendFilter.value = '';
+  chartOrb.value = '5';
+  refresh();
 };
 byId('before').onclick = () => shift(-1);
 byId('after').onclick = () => shift(1);
