@@ -56,6 +56,59 @@ function label(button,text){
   small.textContent=text;
   button.append(small);
 }
+// Tyme 1.5.6 SolarDay.getDogDay/getNineDay (MIT). Index 0 is the
+// December solstice preceding the requested solar-term year.
+const winterStart = y => Tyme.SolarTerm.fromIndex(y+1,0).getSolarDay();
+const ymd = d => d.getYear()+'-'+pad(d.getMonth())+'-'+pad(d.getDay());
+const ranges = new Map();
+function periods(y,winter){
+  const key = y+(winter?'cold':'hot');
+  if(ranges.has(key)) return ranges.get(key);
+  const start = winter ? winterStart(y) : Tyme.SolarTerm.fromIndex(y,12).getSolarDay().next(20);
+  const result = [];
+  // The third Geng day is 20–29 days after the summer solstice.
+  // Once found, jump by whole periods instead of looking up every day.
+  let d=start;
+  if(!winter) {
+    for(let i=0;i<9 && !d.getDogDay();i++) d=d.next(1);
+  }
+  for(let i=0;i<(winter?9:3);i++){
+    const stage=winter?d.getNineDay():d.getDogDay();
+    let length=winter?9:10;
+    if(!winter && i===1 && d.next(10).getDogDay().getDayIndex()===10) length=20;
+    result.push({name:stage.getName(),from:ymd(d),to:ymd(d.next(length-1)),length});
+    d=d.next(length);
+  }
+  ranges.set(key,result);
+  return result;
+}
+let cycleDate;
+function showCycles(date){
+  if(date===cycleDate) return;
+  cycleDate=date;
+  const y=Number(date.slice(0,4));
+  const winter = date<=ymd(winterStart(y-1).next(80)) ? y-1 : y;
+  let active='';
+  for(const [id,yr] of [['hot',y],['cold',winter]]){
+    const stages=periods(yr,id==='cold');
+    const total=stages.reduce((sum,t)=>sum+t.length,0);
+    get(id+'Title').textContent=(id==='hot'?yr+' 年三伏':yr+' – '+(yr+1)+' 年数九')+' · '+total+' 天';
+    const grid=get(id);
+    stages.forEach(({name,from,to,length},i)=>{
+      const button=grid.children[i]||document.createElement('button');
+      if(!button.parentNode) grid.append(button);
+      const selected=from<=date && date<=to;
+      if(selected) active=name+'第 '+(1+(Date.parse(date)-Date.parse(from))/86400000)+' 天';
+      button.replaceChildren(name);
+      label(button,from.slice(5).replace('-','/')+' – '+to.slice(5).replace('-','/'));
+      button.disabled=!supported(from);
+      button.setAttribute('aria-pressed',String(selected));
+      button.setAttribute('aria-label',name+' '+from+' 至 '+to+'，共 '+length+' 天');
+      button.onclick=()=>jump(from+'T'+get('time').value.padEnd(8,':00'));
+    });
+  }
+  get('cycleDay').textContent=active||'查看起止日期';
+}
 let year, terms;
 function render(){
   const date=get('date'), time=get('time');
@@ -76,6 +129,7 @@ function render(){
       t.button=button;
     }
   }
+  showCycles(date.value);
   const n=terms.findIndex(t=>t.start>stamp)-1;
   const term=terms[n];
   for(const t of terms) if(t.button) t.button.setAttribute('aria-pressed',t===term);

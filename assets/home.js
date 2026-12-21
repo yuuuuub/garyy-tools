@@ -17,7 +17,7 @@ const collection=[
   ['zhouyi','周易卦典','用拼音、全名或爻画查卦，读《文言传》，练习认卦。','I Ching Library','Explore all 64 hexagrams and their eight palace sequences.','拼音查卦 卦名读音 六十四卦全名 拼音认卦 水雷屯 天地否 pinyin 文言传 文言傳 乾坤 积善之家 认卦练习 看图猜卦 爻辞小测 识卦 按爻画查卦 画卦 阴爻 阳爻 残卦 卦象反查 易经 卦辞 爻辞 变卦 八卦 原文 六十四卦 查卦 周易 两卦对读 互卦 错卦 综卦 变爻 京房八宫谱 八宫卦 游魂 归魂 世爻 应爻'],
   ['ziwei','紫微斗数','排十二宫，查三方四正，追踪宫干四化的来去。','Zi Wei Dou Shu','Trace the four transformations across all twelve palaces.','紫微排盘 紫薇 命宫 身宫 十四主星 四化 宫干飞化 飞星 飞入 飞出 自化 化禄 化权 化科 化忌 玄学 ziwei 星盘'],
   ['moon','月相历','逐日看月亮盈亏与远近，查朔望弦月和远近地点。','Moon Calendar','Explore lunar phases, perigee and apogee.','月相 日历 月亮 满月 新月 上弦 下弦 月龄 朔望 近地点 远地点 地月距离 月球轨道 视直径 perigee apogee 天文 moon phase'],
-  ['hou','七十二候','查二十四节气的交节时刻，读每一候的草木鸟兽。','Seasonal Almanac','Explore 24 solar terms and 72 seasonal signs.','物候 二十四节气 24节气 历法 节令 四季 小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 七十二候 72候'],
+  ['hou','七十二候','查节气、三伏与数九日期，读每一候的草木鸟兽。','Seasonal Almanac','Explore 24 solar terms and 72 seasonal signs.','三伏天 入伏 初伏 中伏 末伏 出伏 数九 寒九 三九 四九 九九消寒 物候 二十四节气 24节气 历法 节令 四季 小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至 七十二候 72候'],
   ['nine-stars','九宫飞星','对照流年与流月飞星，按节令查看九宫变化。','Nine Stars','Compare annual and monthly stars on a Lo Shu grid.','风水 玄空 洛书 九星 流年 流月 飞星盘 方位 八卦 九宫格 入中 flying stars'],
   ['mansions','二十八宿','查值日星宿，读四象七宿，试试辨星小测。','Lunar Mansions','Explore the 28 lunar mansions and test your recall.','星宿 值日 四象 青龙 白虎 朱雀 玄武 七曜 28宿 角木蛟 传统天文'],
   ['xiaoliuren','小六壬','用时间或三个数起课，逐步看六宫落点。','Xiao Liu Ren','Follow three counts through the six traditional palaces.','小六壬 占卜 掐指 三数起课 时间起课 大安 留连 速喜 赤口 小吉 空亡 六宫 xiaoliuren'],
