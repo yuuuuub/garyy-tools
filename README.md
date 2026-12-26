@@ -2,7 +2,7 @@
 
 [![Gary 的个人作品集](assets/works/portfolio.jpg)](https://garyy.top/)
 
-[在线作品集](https://garyy.top/) · [English](https://garyy.top/?lang=en) · [全部工具](https://garyy.top/tools/)
+[在线作品集](https://garyy.top/) · [互动导览](https://garyy.top/tour/) · [English](https://garyy.top/?lang=en) · [全部工具](https://garyy.top/tools/)
 
 四个可以直接体验的浏览器项目。每篇项目笔记都附有操作示例和对应的实现代码。无需注册，也可以直接使用内置样例。
 
@@ -16,15 +16,16 @@
 | 项目 | 可复现的操作 | 实现 |
 | --- | --- | --- |
 | [月相历](https://garyy.top/tools/moon/#2026-06-25) | 打开 2026 年 6 月 25 日，北京时间 20 时的亮面比例为 82.6%。移动距离曲线下方的滑块，保存一张月相图。 | [项目笔记](https://garyy.top/work/moon/) · [月面投影](tools/moon/surface.js) · [月历联动](tools/moon/moon.js) |
-| [照片取色](https://garyy.top/tools/photo-palette/) | 在示例照片上点取颜色，用方向键微调，加入色板后切到 HSL，导出 CSS 和 PNG。 | [项目笔记](https://garyy.top/work/photo-palette/) · [采样与色板](tools/photo-palette/studio.js) |
-| [发票智能整理](https://garyy.top/tools/invoice-organizer/#demo) | 三份示例合计 ¥1,600.50。将第一行号码改为 00001002，检查重复提示。恢复 00001001 后可导出原件和 CSV。 | [项目笔记](https://garyy.top/work/invoice-organizer/) · [解析与校验](tools/invoice-organizer/ledger.js) |
+| [照片取色](https://garyy.top/tools/photo-palette/) | 在示例照片上点取颜色，用方向键微调，加入色板后切到 HSL，导出 CSS 和 PNG。 | [项目笔记](https://garyy.top/work/photo-palette/) · [取色与对比度](tools/photo-palette/colors.js) · [编辑与导出](tools/photo-palette/studio.js) |
+| [发票智能整理](https://garyy.top/tools/invoice-organizer/#demo) | 三份示例合计 ¥1,600.50。将第一行号码改为 00001002，检查重复提示。恢复 00001001 后可导出原件和 CSV。 | [项目笔记](https://garyy.top/work/invoice-organizer/) · [解析与校验](tools/invoice-organizer/core.js) · [归档与导出](tools/invoice-organizer/ledger.js) |
 | [周易卦典](https://garyy.top/tools/zhouyi/#gua-3) | 用拼音 `zhun` 查到水雷屯。点击卦图中的一爻读变卦，再后退回到原文。 | [项目笔记](https://garyy.top/work/zhouyi/) · [检索与阅读](tools/zhouyi/app.js) |
 
 ## 面试演示
 
+- [开始作品导览](https://garyy.top/tour/) · [English tour](https://garyy.top/tour/?lang=en)。用左右方向键或下方缩略图切换作品。导览在当前页面保留操作进度，支持全屏的浏览器也可切换全屏。分享链接只含作品标识和语言，例如[直接体验发票校验](https://garyy.top/tour/?lang=en#invoice-organizer)。
 - [打开交互预览](https://garyy.top/work/moon/#preview)。在任一项目笔记中点击截图，直接操作示例。桌面端能切换到 390 像素宽的手机视图，已修改的内容会保留到离开本页为止。
 - 每篇笔记都可点击「打印笔记」单独打印或保存为 A4 PDF。二维码指向公开示例，不会带上个人输入。五页合订版可从首页「关于我」下载。
-- [保存离线演示](https://garyy.top/#offline)。联网时在同一浏览器点击「保存到此设备」，看到「已就绪」后，即可断网访问首页、四篇笔记、四个精选工具及示例，下载中英文单页 PDF。离线包约 5 MB，只保存公开资源。移除它不会清除收藏、最近访问和浏览器已缓存的页面。
+- [保存离线演示](https://garyy.top/#offline)。联网时在同一浏览器点击「保存到此设备」，看到「已就绪」后，即可断网访问首页、导览、四篇笔记、四个精选工具及示例，下载中英文单页 PDF。离线包约 5 MB，只保存公开资源。若提示旧版，点击「更新离线包」即可。下载失败会保留原有文件。移除它不会清除收藏、最近访问和浏览器已缓存的页面。
 - 离线演示需要支持 Service Worker 的浏览器。设备可能在存储空间不足时清理缓存。出发前可打开同一入口检查保存状态，或直接携带 PDF。
 
 ## 本地运行
@@ -40,13 +41,14 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ## 代码导航
 
 - [首页](index.html)负责作品展示，[项目笔记](work/)提供固定示例、界面截图与实现细节。[工具箱](assets/library.js)按名称、别名与说明排序，也支持收藏、最近使用和直接打开指定功能。
+- [导览](tour/tour.js)按需载入[互动示例](tour/samples.js)，与完整项目共用月相计算、取色、PDF 解析和卦辞数据。打开月相和卦典时会带上当前日期或卦序。发票示例使用仓库内的虚构 PDF，编辑后的号码只留在当前页和主动导出的 CSV 中。
 - [公共导航](assets/kit.js)与[样式变量](assets/paper.css)管理语言、主题、移动菜单和键盘焦点。分享英文版时加上 `?lang=en`。部分传统文化工具及经典原文保留中文。
 - [Service Worker](sw.js)在页面加载后缓存首页和目录，按访问情况保存静态资源。在线优先读取最新页面，断网或服务器返回 5xx 时可读取已保存的页面。404 会按原样显示。浏览器可能清理缓存，首次使用某个工具或导出功能时可能仍需联网。
 - [部署流程](.github/workflows/)在 `main` 更新后发布到 Cloudflare Pages。修改离线资源清单时需同步更新缓存版本。清单中带 `?v=` 的 `/assets/` 文件会优先复用，更新文件时要一起递增页面和缓存清单中的版本号。
 
 ## 浏览器回归测试
 
-[Playwright 检查脚本](.github/checks/portfolio.py)会启动临时本地服务器。默认检查手机与桌面宽度下的导航、搜索、四个交互预览、示例和真实下载文件。`--sweep` 还会遍历工具箱，为其余每个工具执行一次代表性操作。
+[Playwright 检查脚本](.github/checks/portfolio.py)会启动临时本地服务器。默认检查手机与桌面宽度下的导航、搜索、作品导览、四个交互预览、示例和真实下载文件。`--sweep` 还会遍历工具箱，为其余每个工具执行一次代表性操作。
 
 ```sh
 python3 -m pip install playwright

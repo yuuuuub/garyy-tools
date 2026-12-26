@@ -148,6 +148,7 @@ def portfolio(page, base, width):
     if page.context.browser.browser_type.name == "chromium" and page.evaluate("devicePixelRatio") == 1:
         assert el("#computer img").evaluate("image => image.currentSrc").endswith("/hello-sm.webp")
     expect(el(".product")).to_have_count(4)
+    expect(el(".tour-link")).to_have_attribute("href", "/tour/")
     assert el("#copyLink").is_visible()
     for img in el(".product img").all():
         img.evaluate("i => { i.loading='eager'; return i.decode() }")
@@ -204,6 +205,7 @@ def portfolio(page, base, width):
     page.goto(base+"/?lang=en")
     expect(el("#lang")).to_have_text("中")
     assert el(".summary a").first.get_attribute("href").endswith("?lang=en")
+    assert el(".tour-link").get_attribute("href").endswith("/tour/?lang=en")
     el("#lang").click()
     expect(el("#lang")).to_have_text("EN")
 
@@ -375,6 +377,90 @@ def book(page, base, width):
 
 
 
+def tour(page, base, width):
+    """The guided examples share logic with the tools and keep state between slides."""
+    el = navigate(page, base, "/tour/#moon")
+
+    def scene(name):
+        expect(el(".scene." + name)).to_be_visible(timeout=25000)
+        expect(el(".scene:visible")).to_have_count(1)
+        expect(el("#reel [aria-current]")).to_have_count(1)
+        path = el("#source").get_attribute("href")
+        assert Path(path.split("/blob/main/")[1]).is_file()
+        assert el("#demo").evaluate("e => e.scrollHeight <= e.clientHeight+1")
+        fits(page, width)
+
+    scene("night")
+    expect(el("#fraction")).to_have_text("82.6%")
+    el("#day").press("ArrowRight")
+    expect(el("#project")).to_have_attribute("href", base + "/tools/moon/#2026-06-26")
+    el("#next").click()
+    scene("palette")
+    expect(el("#chips button")).to_have_count(6)
+    before = el("#hex").text_content()
+    el("#sampler").click(position={"x": 13, "y": 14})
+    expect(el("#hex")).not_to_have_text(before)
+    expect(el("#hex")).to_have_text(re.compile(r"^#[0-9A-F]{6}$"))
+    el("#sampler").press("ArrowRight")
+    assert page.url.endswith("#photo-palette")
+    assert float(el("#ratio").text_content().split(":")[0]) >= 4.5
+    sample = el("#hex").text_content()
+    if width == 390:
+        # A landscape crop must keep the exact source pixel under the picker.
+        original = page.viewport_size
+        for size in ({"width": 844, "height": 390}, original):
+            page.set_viewport_size(size)
+            page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            expect(el("#hex")).to_have_text(sample)
+            assert el("#spot").evaluate("""spot => {
+                const {left, right, top, bottom} = spot.parentElement.getBoundingClientRect();
+                const {x, y, width, height} = spot.getBoundingClientRect();
+                return x+width/2>=left && x+width/2<=right && y+height/2>=top && y+height/2<=bottom;
+            }""")
+    el('#reel a[href="#photo-palette"]').press("ArrowRight")
+    scene("ledger")
+    expect(el("#sum")).to_have_text(re.compile(r"¥1,?600\.50"))
+    el("#duplicate").click()
+    expect(el('#demo input[aria-invalid="true"]')).to_have_count(2)
+    expect(el("#csv")).to_be_disabled()
+    el("#duplicate").click()
+    first = el("#demo tbody input").first
+    first.fill("123")
+    expect(el("#csv")).to_be_disabled()
+    first.fill("01234567")
+    data = download(page, "#csv").decode("utf-8-sig")
+    assert len(data.splitlines()) == 4 and '01234567' in data and "1280.00" in data
+    el("#next").click()
+    scene("classic")
+    expect(el("#character")).to_have_text("屯")
+    el('#lines button[data-index="0"]').click()
+    expect(el("#project")).to_have_attribute("href", base + "/tools/zhouyi/#gua-8")
+    expect(el("#character")).to_have_text("比")
+    el("#prev").click()
+    expect(first).to_have_value("01234567")
+    if width <= 760:
+        page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+    el('#reel a[href="#photo-palette"]').click()
+    expect(el("#hex")).to_be_visible()
+    expect(el("#hex")).to_have_text(sample)
+    if width <= 760:
+        page.wait_for_function("document.querySelector('.headline').getBoundingClientRect().top >= -1")
+    el('#reel a[href="#moon"]').click()
+    expect(el("#day")).to_be_visible()
+    expect(el("#day")).to_have_value("26")
+    el("#prev").click()
+    expect(el("#character")).to_be_visible()
+    expect(el("#character")).to_have_text("比")
+    el("#reset").click()
+    expect(el("#character")).to_have_text("屯")
+    navigate(page, base, "/tour/?lang=en#photo-palette")
+    scene("palette")
+    expect(el("#title")).to_have_text("Photo Palette")
+    expect(el("#note")).to_have_attribute("href", base + "/work/photo-palette/?lang=en")
+    el("#lang").click()
+    expect(el("#title")).to_have_text("照片取色")
+
+
 def exercise(page, slug):
     """One user action and an observable result per remaining directory tool."""
     el = page.locator
@@ -483,7 +569,7 @@ def run(browser, base, width, sweep):
                if r.method != "GET" or (r.url.startswith("http") and not r.url.startswith(base + "/")) else None)
     page = context.new_page()
     page.set_default_timeout(9000)
-    for test in (portfolio, library, moon, palette, invoices, book):
+    for test in (portfolio, library, moon, palette, invoices, book, tour):
         print(browser.browser_type.name, width, test.__name__, flush=True)
         result = test(page, base, width)
         if test == library:
@@ -518,6 +604,7 @@ def offline(browser, base, width, *, local=False):
     assert not page.evaluate("caches.has('garyy-offline-showcase')")
     el("#savePack").click()
     expect(status).to_have_attribute("data-state", "ready", timeout=100000)
+    expect(el("#startTour")).to_be_visible()
     files = page.evaluate("""async () => {
         const cache = await caches.open('garyy-offline-showcase');
         return (await cache.keys()).map(r => r.url);
@@ -555,7 +642,7 @@ def offline(browser, base, width, *, local=False):
         study(".showcase img").evaluate("i => i.decode()")
         fits(page, width)
         live_preview(page, path, width)
-    for test in (moon, palette, invoices, book):
+    for test in (tour, moon, palette, invoices, book):
         print("Offline", width, test.__name__, flush=True)
         test(page, base, width)
         assert not errors, errors

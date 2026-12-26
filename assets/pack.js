@@ -6,6 +6,7 @@
   const status=byId('packStatus');
   const save=byId('savePack');
   const remove=byId('removePack');
+  const tour=byId('startTour');
   const supported='serviceWorker' in navigator && 'caches' in window;
   let busy=false;
   let saved=false;
@@ -18,6 +19,7 @@
     status.textContent=text;
     remove.disabled=busy;
     remove.hidden=!saved;
+    if(tour)tour.hidden=state!=='ready';
     refreshDownloads();
   }
 
@@ -35,8 +37,8 @@
           const channel=new MessageChannel();
           port=channel.port1;
           port.onmessage=({data})=>{
-            if(data.error)reject(Object.assign(new Error('Cache unavailable'),{ready:data.ready}));
-            else resolve(data.ready);
+            if(data.error)reject(Object.assign(new Error('Cache unavailable'),data));
+            else resolve(data);
           };
           worker.postMessage({type:'showcase',action},[channel.port2]);
         };
@@ -67,15 +69,18 @@
     if(action==='save')display('saving',pick('正在保存作品和示例，可以关闭窗口。','Saving the projects and samples. You can close this dialog.'));
     else display('checking',pick('正在检查离线文件…','Checking offline files…'));
     try{
-      saved=await askWorker(action);
+      const result=await askWorker(action);
+      // Older workers only report ready, even if the pack predates the tour.
+      saved=result.stored??result.ready;
       busy=false;
-      if(saved)display('ready',pick('已就绪。点击上方任意项目即可演示。','Ready for offline use. Choose a project above.'));
+      if(result.ready&&result.stored)display('ready',pick('已就绪。可以开始导览或单独打开项目。','Ready for offline use. Start the tour or open a project.'));
+      else if(saved)display('outdated',pick('已保留旧版离线包。联网更新后即可离线体验新导览。','An earlier copy is saved. Update it online to include the interactive tour.'));
       else if(action==='remove')display('empty',pick('离线包已移除。收藏和浏览记录仍保留。','Offline copy removed. Favorites and history are unchanged.'));
       else display('empty',pick('约 5 MB，仅含公开资源。个人文件不会被保存。','About 5 MB. Only public resources are saved. Your files stay out of the copy.'));
     }catch(error){
       busy=false;
-      if(typeof error.ready==='boolean')saved=error.ready;
-      const retained=action==='save'&&error.ready;
+      if(typeof error.stored==='boolean'||typeof error.ready==='boolean')saved=error.stored??error.ready;
+      const retained=action==='save'&&saved;
       display('error',retained?
         pick('更新未完成，先前保存的演示仍可使用。','Update failed. Your previous offline copy is still available.'):
         pick('未能完成，请检查网络和浏览器存储空间后重试。','Please check your connection and browser storage, then try again.'));

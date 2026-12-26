@@ -56,5 +56,16 @@ const MoonSurface = (() => {
     canvas.getContext('2d').putImageData(pixels,0,0);
     return true;
   }
-  return {prepare,draw};
+  const phases = english ? ['New Moon','Waxing Crescent','First Quarter','Waxing Gibbous','Full Moon','Waning Gibbous','Last Quarter','Waning Crescent'] : ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
+  function phaseAt(ms){
+    const time = new Date(ms);
+    const angle = Astronomy.MoonPhase(time);
+    const light = Astronomy.Illumination('Moon',time);
+    const fraction = light.phase_fraction;
+    const km = light.geo_dist * Astronomy.KM_PER_AU;
+    const index=Math.round(angle/45)%8;
+    return {fraction,km,waxing:angle<180,name:phases[index],near:index%2===0};
+  }
+
+  return {prepare,draw,phaseAt};
 })();

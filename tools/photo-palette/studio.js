@@ -19,12 +19,7 @@ document.addEventListener('beforelanguagechange',event=>{
 });
 const all = () => [...manual,...colors.filter(c=>!manual.includes(c))];
 
-function hex(rgb) {
-  return '#' + Array.from(rgb).slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
-}
-function rgb(c) {
-  return c.match(/[0-9A-F]{2}/g).map(v=>parseInt(v,16));
-}
+const {hex,rgb,contrast}=PaletteColors;
 function formatColor(color) {
   if(format.value==='HEX')return color;
   const bytes=rgb(color);
@@ -35,13 +30,6 @@ function formatColor(color) {
   const saturation=diff?diff/(1-Math.abs(2*light-1)):0;
   const hue=diff===0?0:high===r?(g-b)/diff:high===g?(b-r)/diff+2:(r-g)/diff+4;
   return 'hsl('+Math.round((hue*60+360)%360)%360+' '+Math.round(saturation*100)+'% '+Math.round(light*100)+'%)';
-}
-// WCAG 2.2 relative luminance for sRGB. Use unrounded values when comparing.
-function contrast(color) {
-  const [r,g,b]=rgb(color).map(v=>v/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
-  const l=.2126*r+.7152*g+.0722*b;
-  const dark=(l+.05)/.05, light=1.05/(l+.05);
-  return {ink:dark>light?'#000':'#fff',ratio:Math.max(dark,light).toFixed(2)};
 }
 function message(text, delay=2300) {
   clearTimeout(timer);
@@ -107,14 +95,7 @@ function render(){
   }
 }
 function extract() {
-  // Work on a bounded sample to avoid copying the full photo into Color Thief.
-  const sample=document.createElement('canvas');
-  const scale=Math.min(1,500/Math.max(source.width,source.height));
-  sample.naturalWidth=sample.width=Math.max(1,Math.round(source.width*scale));
-  sample.naturalHeight=sample.height=Math.max(1,Math.round(source.height*scale));
-  sample.getContext('2d').drawImage(source,0,0,sample.width,sample.height);
-  const auto=new ColorThief().getPalette(sample,Number(count.value),4);
-  colors=auto?.length?[...new Set(auto.map(hex))]:[hex(context.getImageData(0,0,1,1).data)];
+  colors=PaletteColors.extract(source,Number(count.value));
   render();
 }
 async function loadPhoto(url,name,id) {

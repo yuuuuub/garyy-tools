@@ -1,10 +1,10 @@
-const CACHE='garyy-tools-portfolio-v3';
+const CACHE='garyy-tools-portfolio-v4';
 const OFFLINE='/offline.html';
 // Keep just the portfolio and directory available on first install. Tool
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=13','/assets/home.js?v=76','/assets/pack.js','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=14','/assets/home.js?v=76','/assets/pack.js','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
@@ -13,6 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
+  '/tour/','/tour/tour.css?v=1','/tour/tour.js?v=1','/tour/samples.js?v=1',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
@@ -20,11 +21,11 @@ const snapshotFiles=[
   '/assets/vendor/qrcode-generator-2.0.4.js',
   '/assets/work.css?v=2','/assets/demo.js','/assets/workbench.css','/assets/detail.css','/assets/fortune.css',
   '/assets/works/lroc.webp','/assets/works/arch.webp','/assets/lake.webp','/assets/lake-small.webp',
-  '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js',
-  '/tools/moon/moon.js?v=3','/tools/moon/print.js',
+  '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=2',
+  '/tools/moon/moon.js?v=4','/tools/moon/print.js',
   '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
-  '/tools/photo-palette/palette.css','/tools/photo-palette/studio.js?v=2',
-  '/tools/invoice-organizer/invoice.css?v=2','/tools/invoice-organizer/ledger.js?v=2',
+  '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=3',
+  '/tools/invoice-organizer/invoice.css?v=2','/tools/invoice-organizer/core.js?v=1','/tools/invoice-organizer/ledger.js?v=3',
   ...['pdf.min.mjs','pdf.worker.min.mjs','fflate.js'].map(name=>'/tools/invoice-organizer/vendor/'+name),
   ...['Adobe-GB1-UCS2','GB-EUC-H','GBK-EUC-H','UniGB-UCS2-H','UniGB-UTF16-H']
     .map(name=>'/tools/invoice-organizer/vendor/cmaps/'+name+'.bcmap'),
@@ -39,23 +40,30 @@ const snapshotPaths=new Set(snapshotFiles);
 const versionedAssets=new Set([...SHELL,...snapshotFiles].filter(
   path=>path.startsWith('/assets/')&&path.includes('?v=')
 ));
-async function hasSnapshot(){
-  if(!await caches.has(SNAPSHOT))return false;
+async function snapshotStatus(){
+  if(!await caches.has(SNAPSHOT))return {stored:false,ready:false};
   const cache=await caches.open(SNAPSHOT);
   const keys=new Set((await cache.keys()).map(req=>req.url));
-  return snapshotFiles.every(path=>keys.has(new URL(path,location.origin).href));
+  const ready=snapshotFiles.every(path=>keys.has(new URL(path,location.origin).href));
+  return {stored:keys.size>0,ready};
 }
 async function updateSnapshot(action){
   if(action==='remove'){
     await caches.delete(SNAPSHOT);
-    return false;
+    return {stored:false,ready:false};
   }
   if(action==='save'){
     const cache=await caches.open(SNAPSHOT);
     // A failed response cancels the entire batch, leaving any prior copy intact.
     await cache.addAll(snapshotFiles.map(path=>new Request(path,{cache:'no-cache',redirect:'error'})));
+    // Only retire outdated revisions after the new batch has succeeded.
+    const obsolete=(await cache.keys()).filter(req=>{
+      const url=new URL(req.url);
+      return !snapshotPaths.has(url.pathname+url.search);
+    });
+    await Promise.allSettled(obsolete.map(req=>cache.delete(req)));
   }
-  return hasSnapshot();
+  return snapshotStatus();
 }
 let pendingSnapshot=Promise.resolve();
 self.addEventListener('message',event=>{
@@ -64,8 +72,8 @@ self.addEventListener('message',event=>{
   if(!reply||type!=='showcase'||!['save','remove','status'].includes(action))return;
   // Serialize changes across tabs and let a download finish if the dialog closes.
   pendingSnapshot=pendingSnapshot.then(()=>updateSnapshot(action)).then(
-    ready=>reply.postMessage({ready}),
-    async()=>reply.postMessage({error:true,ready:await hasSnapshot().catch(()=>false)})
+    status=>reply.postMessage(status),
+    async()=>reply.postMessage({error:true,...await snapshotStatus().catch(()=>({}))})
   );
   event.waitUntil(pendingSnapshot);
 });
@@ -102,7 +110,8 @@ self.addEventListener('fetch',event=>{
   const lookup=async key=>(await cache)?.match(key);
   const savedResponse=async()=>{
     const visited=await lookup(key);
-    if(visited||!inSnapshot)return visited;
+    // An older presentation may still need scripts with previous revisions.
+    if(visited)return visited;
     return caches.match(key,{cacheName:SNAPSHOT}).catch(()=>null);
   };
   const response=(async()=>{

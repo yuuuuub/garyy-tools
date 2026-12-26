@@ -7,7 +7,6 @@ const day = 86400000;
 const offset = 8*3600000;
 const local = ms => new Date(ms+offset).toISOString();
 const midnight = date => Date.parse(date+'T00:00:00+08:00');
-const phases = english ? ['New Moon','Waxing Crescent','First Quarter','Waxing Gibbous','Full Moon','Waning Gibbous','Last Quarter','Waning Crescent'] : ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
 const quarters = english ? ['New','First','Full','Last'] : ['朔','上弦','望','下弦'];
 let visibleMonth, selectedDate, currentPhase;
 if(english) {
@@ -53,15 +52,6 @@ function paint(canvas, fraction, waxing){
   ctx.restore();
 }
 
-function phaseAt(ms){
-  const time = new Date(ms);
-  const angle = Astronomy.MoonPhase(time);
-  const light = Astronomy.Illumination('Moon',time);
-  const fraction = light.phase_fraction;
-  const km = light.geo_dist * Astronomy.KM_PER_AU;
-  return {fraction,km,waxing:angle<180,name:phases[Math.round(angle/45)%8]};
-}
-
 function buildMonth(year,month){
   const start=Date.UTC(year,month,1)-offset;
   const end=Date.UTC(year,month+1,1)-offset;
@@ -82,7 +72,7 @@ function buildMonth(year,month){
     const disk=document.createElement('canvas');
     disk.width=disk.height=96;
     disk.setAttribute('aria-hidden','true');
-    const phase=phaseAt(t+20*3600000);
+    const phase=MoonSurface.phaseAt(t+20*3600000);
     nights.set(date,phase);
     paint(disk,phase.fraction,phase.waxing);
     if(date===today) button.setAttribute('aria-current','date');
@@ -156,7 +146,7 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
     b.tabIndex=active?0:-1;
   }
   for(const b of document.querySelectorAll("#events button,#apsides button")) b.setAttribute('aria-pressed',String(b===eventButton));
-  const phase=eventButton?phaseAt(ms):nights.get(date);
+  const phase=eventButton?MoonSurface.phaseAt(ms):nights.get(date);
   currentPhase=phase;
   get('earlier').disabled=date===dateInput.min;
   get('later').disabled=date===dateInput.max;
@@ -176,7 +166,7 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   const lastNew=Astronomy.SearchMoonPhase(0,new Date(ms),-32);
   const age=quarter===0?0:(ms-lastNew.date.getTime())/day;
   get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ')+'  ·  UTC+8';
-  const near = quarter===undefined && phases.indexOf(phase.name)%2===0;
+  const near = quarter===undefined && phase.near;
   get('name').textContent=(near?pick('近','Near '):'')+phase.name;
   if(eventButton && get('night').getBoundingClientRect().top<0) get('night').scrollIntoView({block:'center'});
   get('light').textContent=(phase.fraction*100).toFixed(1)+'%';

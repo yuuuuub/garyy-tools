@@ -26,40 +26,20 @@
       }
     };
   }
-  async function extract(file){
-    const pdf=await import('./vendor/pdf.min.mjs');
-    pdf.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',location.href).href;
-    const loading=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,
-        cMapUrl:new URL('./vendor/cmaps/',location.href).href,cMapPacked:true});
-    try{
-      const doc=await loading.promise;
-      const page=await doc.getPage(1);
-      const text=(await page.getTextContent()).items.map(i=>i.str).join('').normalize('NFKC').replace(/\s+/g,'');
-      const d=text.match(/(?:开票日期:?)?(20\d{2})[年.\/-](\d{1,2})[月.\/-](\d{1,2})/);
-      // A date may immediately follow the invoice number after whitespace removal.
-      const numberText=text.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
-      const number=numberText.match(/(?:发票号(?:码)?|票据号码|Invoice(?:No\.?|Number|#))[:：]?(\d{8,20})/i);
-      const amount=text.match(/(?:小写\)?|价税合计|Total(?:Amount)?):?[¥￥]?[+-]?[\d,]+\.\d{2}/i)?.[0].match(/[+-]?[\d,]+\.\d{2}/)?.[0];
-      return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number:number?.[1]||'',amount:amount?.replaceAll(',','')||''};
-    } finally {await loading.destroy()}
+  function values(){
+    return entries.map(({file,date,number,amount})=>({
+      name:file.name,number:number.value,
+      date:date.validity.valid?date.value:'',
+      amount:amount.validity.valid?amount.value:''
+    }));
   }
   function update(){
-    const counts=new Map();
-    for(const {number} of entries){
-      const n=number.value.trim();
-      if(n)counts.set(n,(counts.get(n)||0)+1);
-    }
-    let pending=0, duplicate=false, cents=0;
-    for(const {number,warning,amount,date} of entries){
-      const repeated=counts.get(number.value.trim())>1;
-      if(repeated)duplicate=true;
-      warning.hidden=!repeated;
-      if(repeated||!date.validity.valid||!number.value.trim()||!amount.validity.valid)pending++;
-      if(amount.validity.valid)cents+=Math.round(Number(amount.value)*100);
-    }
+    const {pending,repeated,total}=InvoiceCore.review(values());
+    const duplicate=repeated.some(Boolean);
+    entries.forEach((entry,i)=>{entry.warning.hidden=!repeated[i]});
     if(!entries.length&&!busy)demoMode=false;
     get('quantity').textContent=entries.length+pick(' 份','');
-    get('sum').textContent='¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+    get('sum').textContent=total;
     get('pending').textContent=pending+pick(' 份','');
     get('pending').classList.toggle('attention',!!pending);
     get('review').textContent=pending?(duplicate?pick('号码重复，请修改或移除重复项。','Please fix or remove duplicate numbers.'):pick('请补全标记的字段再导出。','Complete the marked fields to export.')):'';
@@ -117,7 +97,7 @@
           skipped++;continue;
         }
         info.textContent=pick('正在读取 ','Reading ')+(i+1)+' / '+list.length;
-        const values=await extract(file).catch(()=>({}));
+        const values=await InvoiceCore.extract(file).catch(()=>({}));
         total+=file.size;
         add(file,values);
       }
@@ -133,12 +113,7 @@
     update();
     info.textContent=pick('正在准备示例文件…','Preparing examples…');
     try {
-      const list=await Promise.all(['01','02','03'].map(async id=>{
-        const name='sample-'+id+'.pdf';
-        const response=await fetch('demo/'+name);
-        if(!response.ok)throw new Error('Demo unavailable');
-        return new File([await response.blob()],name,{type:'application/pdf'});
-      }));
+      const list=await InvoiceCore.samples();
       busy=false;
       await process(list,true);
     } catch {
@@ -155,26 +130,18 @@
     if(location.hash==='#demo')history.replaceState(null,'',location.pathname+location.search);
     entries.forEach(e=>URL.revokeObjectURL(e.url));entries.length=0;rows.replaceChildren();update();info.textContent=pick('列表已清空。请选择文件或重新体验示例。','List cleared. Choose files or reload samples.');
   };
-  function csv(){
-    const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
-    const safe=v=>quote(/^[\s=+@-]/.test(v)?"'"+v:v);
-    return '\uFEFF文件名,开票日期,发票号码,含税金额（元）\r\n'+entries.map(e=>{
-      const n=e.number.value.trim();
-      return [safe(e.file.name),e.date.value,/^\d+$/.test(n)?quote('="'+n+'"'):safe(n),e.amount.value===''?'':Number(e.amount.value).toFixed(2)].join(',');
-    }).join('\r\n');
-  }
   function save(name,blob){
     const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  get('csv').onclick=()=>save('发票台账.csv',new Blob([csv()],{type:'text/csv;charset=utf-8'}));
+  get('csv').onclick=()=>save('发票台账.csv',new Blob([InvoiceCore.csv(values())],{type:'text/csv;charset=utf-8'}));
   get('zip').onclick=async()=>{
     if(busy)return;
     busy=true;update();get('local').inert=true;
     try{
       get('zip').textContent=pick('正在打包…','Creating ZIP…');
       await loadZip();
-      const data={'发票台账.csv':fflate.strToU8(csv())};
+      const data={'发票台账.csv':fflate.strToU8(InvoiceCore.csv(values()))};
       for(const [i,e] of entries.entries()){
         const name=[e.date.value||'日期待核对',e.number.value.replace(/[^0-9a-z_-]/gi,'')||'待核对',e.amount.value||'待核对',i+1].join('_');
         data[name+'.pdf']=new Uint8Array(await e.file.arrayBuffer());
