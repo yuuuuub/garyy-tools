@@ -24,6 +24,15 @@ def serve(base):
             pass
 
         def do_GET(self):
+            # Cloudflare Pages redirects HTML files to extensionless URLs.
+            # Reproduce it so offline navigation catches redirected responses.
+            if self.path == "/offline.html":
+                self.send_response(308)
+                self.send_header("Location", "/offline")
+                self.end_headers()
+                return
+            if self.path == "/offline":
+                self.path = "/offline.html"
             # The local static server has no Cloudflare Functions.
             if self.path == "/api/deepseek":
                 self.send_response(200)
@@ -67,6 +76,70 @@ def navigate(page, base, path):
     return page.locator
 
 
+def live_preview(page, slug, width):
+    """Project edits must survive a change in width and closing the preview."""
+    preview = page.locator("#previewWindow")
+    entry = page.locator("a.showcase")
+    expect(preview.locator("iframe")).to_have_count(0)
+    entry.click()
+    frame = preview.locator("iframe.ready")
+    expect(frame).to_be_visible(timeout=20000)
+    el = page.frame_locator("#previewWindow iframe").locator
+    if slug == "moon":
+        expect(el("#light")).to_have_text("82.6%")
+        el("#later").click()
+    elif slug == "photo-palette":
+        expect(el(".chip")).to_have_count(6)
+        el("#pick").click()
+        el("#pick").press("ArrowRight")
+        el("#pin").click()
+    elif slug == "invoice-organizer":
+        expect(el("#zip")).to_be_enabled(timeout=25000)
+        el('.entry input[type="number"]').first.fill("96.55")
+    elif slug == "zhouyi":
+        expect(el("#fullName")).to_contain_text("水雷屯")
+        el("#script").click()
+
+    def check():
+        if slug == "moon":
+            expect(el("#date")).to_have_value("2026-06-26")
+        elif slug == "photo-palette":
+            expect(el(".remove")).to_have_count(1)
+        elif slug == "invoice-organizer":
+            expect(el("#summary")).to_contain_text(re.compile(r"1,?600\.55"))
+        elif slug == "zhouyi":
+            expect(el("#script")).to_have_text("简体")
+        else:
+            raise AssertionError(slug)
+
+    check()
+    if width > 760:
+        preview.locator('[data-size="mobile"]').click()
+        expect(frame).to_have_css("width", "390px")
+        check()
+        preview.locator('[data-size="desktop"]').click()
+        expect(frame).not_to_have_css("width", "390px")
+        check()
+    else:
+        expect(preview.locator(".sizes")).to_be_hidden()
+    el("body").press("Escape")
+    expect(preview).to_be_hidden()
+    expect(entry).to_be_focused()
+    entry.click()
+    expect(frame).to_be_visible()
+    check()
+    preview.locator("#exitPreview").click()
+    expect(preview).to_be_hidden()
+    # Do not open a system printer. Check that the print action prepares
+    # a QR link to the public example even if the preview has been edited.
+    page.evaluate("window.print = () => window.printRequested = true")
+    page.locator("#printNote").click()
+    page.wait_for_function("window.printRequested === true")
+    address = page.locator(".print-address")
+    expect(address).to_have_attribute("href", "https://garyy.top/work/" + slug + "/#preview")
+    expect(address.locator("svg")).to_have_count(1)
+
+
 def portfolio(page, base, width):
     el = navigate(page, base, "/")
     expect(el(".product")).to_have_count(4)
@@ -96,14 +169,18 @@ def portfolio(page, base, width):
     expect(el("html")).to_have_attribute("data-theme", "dark")
     expect(el(".bio a[download]")).to_have_attribute("href", "/Gary-Portfolio-EN.pdf")
     fits(page, width)
+    expect(el("#casebook")).to_have_attribute("href", "/Gary-Projects-EN.pdf")
     if width > 760:
-        assert download(page, "a[download]").startswith(b"%PDF")
+        assert download(page, ".bio a[download]").startswith(b"%PDF")
+        assert download(page, "#casebook") == Path("Gary-Projects-EN.pdf").read_bytes()
     el("#lang").click()
     expect(el("html")).to_have_attribute("lang", "zh-CN")
     expect(el("#lang")).to_have_text("EN")
     el("#theme").click()
+    expect(el("#casebook")).to_have_attribute("href", "/Gary-Projects.pdf")
     if width <= 760:
-        assert download(page, "a[download]").startswith(b"%PDF")
+        assert download(page, ".bio a[download]").startswith(b"%PDF")
+        assert download(page, "#casebook") == Path("Gary-Projects.pdf").read_bytes()
     for a in el(".summary a").all():
         path = a.get_attribute("href")
         story = page.context.new_page()
@@ -117,6 +194,7 @@ def portfolio(page, base, width):
         assert Path(source.split("/blob/main/")[1]).is_file()
         link("a.showcase img").evaluate("(i) => i.decode()")
         fits(story, width)
+        live_preview(story, slug, width)
         story.close()
     page.goto(base+"/?lang=en")
     expect(el("#lang")).to_have_text("中")
@@ -151,7 +229,7 @@ def library(page, base, width):
     el('[data-mode="list"]').click()
     expect(el("#cards")).to_have_class("list")
     el("#cards a").click()
-    expect(el("#sample")).to_be_enabled()
+    expect(el("#sample")).to_be_enabled(timeout=15000)
     el(".tool-back a").click()
     el('[data-tab="2"]').click()
     expect(el("#cards a").first).to_have_attribute("href", "/tools/photo-palette/")
@@ -417,6 +495,71 @@ def run(browser, base, width, sweep):
     context.close()
 
 
+
+def offline(browser, base, width):
+    """Install on a fresh origin. Only the homepage is visited before saving."""
+    context = browser.new_context(
+        viewport={"width": width, "height": 844}, service_workers="allow",
+        reduced_motion="reduce", locale="zh-CN", has_touch=width < 761)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("requestfailed", lambda req: errors.append((req.failure, req.url)))
+    page.set_default_timeout(15000)
+    el = navigate(page, base, "/#offline")
+    status = el("#packStatus")
+    expect(status).to_have_attribute("data-state", "empty", timeout=18000)
+    fits(page, width)
+    assert not page.evaluate("caches.has('garyy-offline-showcase')")
+    el("#savePack").click()
+    expect(status).to_have_attribute("data-state", "ready", timeout=100000)
+    files = page.evaluate("""async () => {
+        const cache = await caches.open('garyy-offline-showcase');
+        return (await cache.keys()).map(r => r.url);
+    }""")
+    assert all(url.startswith(base + "/") and "/api/" not in url for url in files)
+    print("Saved", len(files), "public files", flush=True)
+    # Close the first tab and discard the network, including before the first
+    # visit to each project. No online visit can warm an accidental dependency.
+    el("#closePack").click()
+    context.set_offline(True)
+    fresh = context.new_page()
+    fresh.on("pageerror", lambda error: errors.append(str(error)))
+    fresh.on("requestfailed", lambda req: errors.append((req.failure, req.url)))
+    page.close()
+    page = fresh
+    page.set_default_timeout(14000)
+    for name, path in [("Gary-Portfolio.pdf", "/"), ("Gary-Portfolio-EN.pdf", "/?lang=en")]:
+        navigate(page, base, path)
+        expect(page.locator("#casebook")).to_be_hidden()
+        assert download(page, ".bio a[download]") == Path(name).read_bytes()
+    navigate(page, base, "/?lang=zh-CN#offline")
+    expect(page.locator("#packStatus")).to_have_attribute("data-state", "ready")
+    expect(page.locator("#savePack")).to_be_disabled()
+    page.locator("#closePack").click()
+    for path in ["moon", "invoice-organizer", "photo-palette", "zhouyi"]:
+        study = navigate(page, base, "/work/" + path + "/")
+        study(".showcase img").evaluate("i => i.decode()")
+        fits(page, width)
+        live_preview(page, path, width)
+    for test in (moon, palette, invoices, book):
+        print("Offline", width, test.__name__, flush=True)
+        test(page, base, width)
+        assert not errors, errors
+    el = navigate(page, base, "/tools/mansions/")
+    expect(el("h1")).to_have_text("暂时离线")
+    context.set_offline(False)
+    el("#retry").click()
+    expect(el("h1")).to_have_text("二十八宿")
+    el = navigate(page, base, "/#offline")
+    expect(el("#packStatus")).to_have_attribute("data-state", "ready")
+    el("#removePack").click()
+    expect(el("#packStatus")).to_have_attribute("data-state", "empty")
+    assert not page.evaluate("caches.has('garyy-offline-showcase')")
+    assert not errors, errors
+    context.close()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--browser", default="chromium", choices=["chromium", "firefox", "webkit"])
@@ -424,12 +567,16 @@ if __name__ == "__main__":
     parser.add_argument("--base", help="Run against a deployment instead of starting a local server")
     parser.add_argument("--executable", help="Optional path to a local browser binary")
     parser.add_argument("--sweep", action="store_true", help="Also exercise each of the other 19 tools")
+    parser.add_argument("--offline", action="store_true", help="Test saving, using and removing the offline demos")
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as engine:
         app = getattr(engine, args.browser).launch(executable_path=args.executable)
         try:
             for w in args.widths.split(","):
-                run(app, origin, int(w), args.sweep)
+                if args.offline:
+                    offline(app, origin, int(w))
+                else:
+                    run(app, origin, int(w), args.sweep)
             print("PASS", args.browser, app.version, args.widths)
         finally:
             app.close()

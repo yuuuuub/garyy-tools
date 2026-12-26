@@ -2,9 +2,14 @@
 
 [![Gary 的个人作品集](assets/works/portfolio.jpg)](https://garyy.top/)
 
-[在线作品集](https://garyy.top/) · [English](https://garyy.top/?lang=en) · [中文 PDF](https://garyy.top/Gary-Portfolio.pdf) · [English PDF](https://garyy.top/Gary-Portfolio-EN.pdf) · [全部工具](https://garyy.top/tools/)
+[在线作品集](https://garyy.top/) · [English](https://garyy.top/?lang=en) · [全部工具](https://garyy.top/tools/)
 
 四个可以直接体验的浏览器项目。每篇项目笔记都附有操作示例和对应的实现代码。无需注册，也可以直接使用内置样例。
+
+| 作品集 | 中文 | English |
+| --- | --- | --- |
+| 一页总览 | [中文 PDF](https://garyy.top/Gary-Portfolio.pdf) | [One-page PDF](https://garyy.top/Gary-Portfolio-EN.pdf) |
+| 总览与四篇项目笔记 | [五页详版](https://garyy.top/Gary-Projects.pdf) | [Full portfolio](https://garyy.top/Gary-Projects-EN.pdf) |
 
 ## 试一试
 
@@ -14,6 +19,13 @@
 | [照片取色](https://garyy.top/tools/photo-palette/) | 在示例照片上点取颜色，用方向键微调，加入色板后切到 HSL，导出 CSS 和 PNG。 | [项目笔记](https://garyy.top/work/photo-palette/) · [采样与色板](tools/photo-palette/studio.js) |
 | [发票智能整理](https://garyy.top/tools/invoice-organizer/#demo) | 三份示例合计 ¥1,600.50。将第一行号码改为 00001002，检查重复提示。恢复 00001001 后可导出原件和 CSV。 | [项目笔记](https://garyy.top/work/invoice-organizer/) · [解析与校验](tools/invoice-organizer/ledger.js) |
 | [周易卦典](https://garyy.top/tools/zhouyi/#gua-3) | 用拼音 `zhun` 查到水雷屯。点击卦图中的一爻读变卦，再后退回到原文。 | [项目笔记](https://garyy.top/work/zhouyi/) · [检索与阅读](tools/zhouyi/app.js) |
+
+## 面试演示
+
+- [打开交互预览](https://garyy.top/work/moon/#preview)。在任一项目笔记中点击截图，直接操作示例。桌面端能切换到 390 像素宽的手机视图，已修改的内容会保留到离开本页为止。
+- 每篇笔记都可点击「打印笔记」单独打印或保存为 A4 PDF。二维码指向公开示例，不会带上个人输入。五页合订版可从首页「关于我」下载。
+- [保存离线演示](https://garyy.top/#offline)。联网时在同一浏览器点击「保存到此设备」，看到「已就绪」后，即可断网访问首页、四篇笔记、四个精选工具及示例，下载中英文单页 PDF。离线包约 5 MB，只保存公开资源。移除它不会清除收藏、最近访问和浏览器已缓存的页面。
+- 离线演示需要支持 Service Worker 的浏览器。设备可能在存储空间不足时清理缓存。出发前可打开同一入口检查保存状态，或直接携带 PDF。
 
 ## 本地运行
 
@@ -34,17 +46,28 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## 浏览器回归测试
 
-[Playwright 检查脚本](.github/checks/portfolio.py)会启动临时本地服务器。默认检查手机与桌面宽度下的导航、搜索、四个示例和真实下载文件。`--sweep` 还会遍历工具箱，为其余每个工具执行一次代表性操作。
+[Playwright 检查脚本](.github/checks/portfolio.py)会启动临时本地服务器。默认检查手机与桌面宽度下的导航、搜索、四个交互预览、示例和真实下载文件。`--sweep` 还会遍历工具箱，为其余每个工具执行一次代表性操作。
 
 ```sh
 python3 -m pip install playwright
 python3 -m playwright install chromium firefox webkit
 python3 .github/checks/portfolio.py --widths 320,390,1440 --sweep
+python3 .github/checks/portfolio.py --offline
 python3 .github/checks/portfolio.py --browser firefox
 python3 .github/checks/portfolio.py --browser webkit
 ```
 
-测试只用内置示例和生成的色块。脚本会检查页面异常、横向溢出、意外的外部请求和错误响应，并解压发票归档核对 CSV 内容。静态测试服务器对可选的 AI 状态查询返回不可用。也可以加 `--base https://garyy.top` 检查部署后的站点。
+`--offline` 会在全新浏览器环境中保存离线包，断网打开新标签页验证示例与导出，再测试网络恢复与离线包移除。测试只用内置示例和生成的色块。脚本会检查页面异常、横向溢出、意外的外部请求和错误响应，并解压发票归档核对 CSV 内容。静态测试服务器对可选的 AI 状态查询返回不可用。也可以加 `--base https://garyy.top` 检查部署后的站点。
+
+### 生成五页作品集
+
+在仓库根目录运行以下命令。脚本使用现有的一页版 PDF、首页的项目顺序和笔记的打印样式，检查页数、书签及公开链接后再写入合订版。
+
+```sh
+python3 -m pip install "pypdf>=6,<7" playwright
+python3 -m playwright install chromium
+python3 -B .github/checks/casebook.py
+```
 
 ## 数据与边界
 

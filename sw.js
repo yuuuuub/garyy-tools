@@ -1,17 +1,80 @@
-const CACHE='garyy-tools-portfolio-v1';
+const CACHE='garyy-tools-portfolio-v2';
 const OFFLINE='/offline.html';
 // Keep just the portfolio and directory available on first install. Tool
 // bundles, full-size artwork, sample documents and exports are never preloaded.
-const SHELL=['/',OFFLINE,'/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
+const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=12','/assets/home.js?v=76','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=13','/assets/home.js?v=76','/assets/pack.js','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
+// A separate, opt-in snapshot for presentations. This list only contains
+// public, first-party resources. File and form contents never enter the list.
+const SNAPSHOT='garyy-offline-showcase';
+const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
+const snapshotFiles=[
+  ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
+    '/assets/works/'+id+'-view.webp']),
+  '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
+  '/assets/works/invoice-organizer-view-en.webp','/Gary-Portfolio.pdf','/Gary-Portfolio-EN.pdf',
+  '/assets/vendor/qrcode-generator-2.0.4.js',
+  '/assets/work.css?v=2','/assets/demo.js','/assets/workbench.css','/assets/detail.css','/assets/fortune.css',
+  '/assets/works/lroc.webp','/assets/works/arch.webp','/assets/lake.webp','/assets/lake-small.webp',
+  '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js',
+  '/tools/moon/moon.js?v=3','/tools/moon/print.js',
+  '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
+  '/tools/photo-palette/palette.css','/tools/photo-palette/studio.js?v=2',
+  '/tools/invoice-organizer/invoice.css?v=2','/tools/invoice-organizer/ledger.js?v=2',
+  ...['pdf.min.mjs','pdf.worker.min.mjs','fflate.js'].map(name=>'/tools/invoice-organizer/vendor/'+name),
+  ...['Adobe-GB1-UCS2','GB-EUC-H','GBK-EUC-H','UniGB-UCS2-H','UniGB-UTF16-H']
+    .map(name=>'/tools/invoice-organizer/vendor/cmaps/'+name+'.bcmap'),
+  ...['01','02','03'].map(n=>'/tools/invoice-organizer/demo/sample-'+n+'.pdf'),
+  '/tools/six-coins/najia.js','/tools/plum-oracle/derive.js',
+  '/tools/zhouyi/book.css?v=10','/tools/zhouyi/book.js?v=8',
+  '/tools/zhouyi/app.js?v=10','/tools/zhouyi/compare.js'
+];
+const snapshotPaths=new Set(snapshotFiles);
+async function hasSnapshot(){
+  if(!await caches.has(SNAPSHOT))return false;
+  const cache=await caches.open(SNAPSHOT);
+  const keys=new Set((await cache.keys()).map(req=>req.url));
+  return snapshotFiles.every(path=>keys.has(new URL(path,location.origin).href));
+}
+async function updateSnapshot(action){
+  if(action==='remove'){
+    await caches.delete(SNAPSHOT);
+    return false;
+  }
+  if(action==='save'){
+    const cache=await caches.open(SNAPSHOT);
+    // A failed response cancels the entire batch, leaving any prior copy intact.
+    await cache.addAll(snapshotFiles.map(path=>new Request(path,{cache:'no-cache',redirect:'error'})));
+  }
+  return hasSnapshot();
+}
+let pendingSnapshot=Promise.resolve();
+self.addEventListener('message',event=>{
+  const {type,action}=event.data||{};
+  const reply=event.ports[0];
+  if(!reply||type!=='showcase'||!['save','remove','status'].includes(action))return;
+  // Serialize changes across tabs and let a download finish if the dialog closes.
+  pendingSnapshot=pendingSnapshot.then(()=>updateSnapshot(action)).then(
+    ready=>reply.postMessage({ready}),
+    async()=>reply.postMessage({error:true,ready:await hasSnapshot().catch(()=>false)})
+  );
+  event.waitUntil(pendingSnapshot);
+});
+
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
-    await cache.addAll(SHELL);
+    // Pages redirects /offline.html to /offline. A redirected response cannot
+    // be replayed for a navigation which uses the manual redirect mode.
+    const [,fallback]=await Promise.all([cache.addAll(SHELL),fetch(OFFLINE)]);
+    if(!fallback.ok)throw new Error('Missing offline page');
+    await cache.put(OFFLINE,new Response(fallback.body,{
+      headers:{'Content-Type':'text/html; charset=utf-8'}
+    }));
     // Download small offline renditions only after the page has loaded.
     await Promise.allSettled(THUMBNAILS.map(url=>cache.add(new Request(url,{cache:'force-cache'}))));
     await self.skipWaiting();
@@ -24,8 +87,8 @@ self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==location.origin||url.pathname.startsWith('/api/')||req.headers.has('Range'))return;
   const page=req.mode==='navigate';
-  const sample=/^\/tools\/invoice-organizer\/demo\/sample-0[1-3]\.pdf$/.test(url.pathname);
-  if(!page&&!sample&&!['script','worker','style','image','font','manifest'].includes(req.destination))return;
+  const inSnapshot=snapshotPaths.has(page?url.pathname:url.pathname+url.search);
+  if(!page&&!inSnapshot&&!['script','worker','style','image','font','manifest'].includes(req.destination))return;
   // Do not persist searches, URL parameters from user input, or API responses.
   if(!page&&url.search&&!/^\?v=[\d.]+$/.test(url.search))return;
   const key=page?url.pathname:req;
@@ -45,6 +108,8 @@ self.addEventListener('fetch',event=>{
       }
       return {body};
     }catch{
+      const cached=(await lookup(key))||(inSnapshot&&await caches.match(key,{cacheName:SNAPSHOT}));
+      if(cached)return {body:cached};
       const artFallbacks={
         '/assets/works/hello.webp':'/assets/works/hello-sm.webp',
         '/assets/works/moon.webp':'/assets/works/moon-320.webp',
@@ -55,7 +120,7 @@ self.addEventListener('fetch',event=>{
       };
       const fallback=page?OFFLINE:/^\/assets\/[a-z-]+\.svg$/.test(url.pathname)?
         '/assets/mark.svg?v=2':artFallbacks[url.pathname];
-      return {body:(await lookup(key))||(fallback&&await lookup(fallback))||Response.error()};
+      return {body:(fallback&&await lookup(fallback))||Response.error()};
     }
   })();
   event.waitUntil(response.then(r=>r.save));
