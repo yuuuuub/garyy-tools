@@ -7,9 +7,13 @@ const day = 86400000;
 const offset = 8*3600000;
 const local = ms => new Date(ms+offset).toISOString();
 const midnight = date => Date.parse(date+'T00:00:00+08:00');
-const phases = ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
-const quarters = ['朔','上弦','望','下弦'];
-let visibleMonth, selectedDate;
+const phases = english ? ['New Moon','Waxing Crescent','First Quarter','Waxing Gibbous','Full Moon','Waning Gibbous','Last Quarter','Waning Crescent'] : ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月'];
+const quarters = english ? ['New','First','Full','Last'] : ['朔','上弦','望','下弦'];
+let visibleMonth, selectedDate, currentPhase;
+if(english) {
+  const labels = {date:'Date',prev:'Previous month',next:'Next month',earlier:'Previous day',later:'Next day',grid:'Use arrow keys to move between dates',scrub:'Browse distance by day'};
+  for (const [id,label] of Object.entries(labels)) get(id).setAttribute('aria-label',label);
+}
 const nights = new Map();
 
 // Project a lit sphere onto a disk. The terminator is an ellipse.
@@ -32,8 +36,8 @@ function paint(canvas, fraction, waxing){
   ctx.arc(0,0,.96,-Math.PI/2,Math.PI/2);
   ctx.ellipse(0,0,.96*Math.abs(k),.96,0,Math.PI/2,-Math.PI/2,k>0);
   const glow=ctx.createRadialGradient(.25,-.2,0,0,0,1);
-  glow.addColorStop(0,'#fff9de');
-  glow.addColorStop(1,'#d8b878');
+  glow.addColorStop(0,'#fff');
+  glow.addColorStop(1,'#bbc5d7');
   ctx.fillStyle=glow;
   ctx.fill();
   ctx.clip();
@@ -61,13 +65,13 @@ function phaseAt(ms){
 function buildMonth(year,month){
   const start=Date.UTC(year,month,1)-offset;
   const end=Date.UTC(year,month+1,1)-offset;
-  get('month').textContent=year+' 年 '+(month+1)+' 月';
+  get('month').textContent=english ? new Date(Date.UTC(year,month,1)).toLocaleString('en',{month:'long',year:'numeric',timeZone:'UTC'}) : year+' 年 '+(month+1)+' 月';
   get('prev').disabled=year===1900 && month===0;
   get('next').disabled=year===2100 && month===11;
   grid.replaceChildren();
   nights.clear();
   const today=local(Date.now()).slice(0,10);
-  for(const label of '一二三四五六日'){
+  for(const label of (english ? ['Mo','Tu','We','Th','Fr','Sa','Su'] : '一二三四五六日')){
     const span=document.createElement('span');
     span.textContent=label;
     grid.append(span);
@@ -84,7 +88,7 @@ function buildMonth(year,month){
     if(date===today) button.setAttribute('aria-current','date');
     button.append(disk,String(Number(date.slice(-2))));
     button.dataset.date=date;
-    button.setAttribute('aria-label',date+' '+phase.name);
+    button.setAttribute('aria-label',button.textContent+' · '+phase.name+' · '+date);
     if(t===start) button.style.gridColumnStart=(new Date(t+offset).getUTCDay()+6)%7+1;
     button.onclick=()=>show(date);
     grid.append(button);
@@ -103,14 +107,14 @@ function buildMonth(year,month){
     const marker=document.createElement('small');
     marker.textContent=name.textContent;
     cell.append(marker);
-    cell.setAttribute('aria-label',date+' '+name.textContent+' '+rounded.slice(11,16));
+    cell.setAttribute('aria-label',cell.textContent+' · '+date+' '+rounded.slice(11,16));
     button.onclick=()=>show(date,ms,button,q.quarter);
     events.append(button);
   }
 }
 
 const scrub=get('scrub');
-const kmText=km=>Math.round(km).toLocaleString('zh-CN')+' 公里';
+const kmText=km=>Math.round(km).toLocaleString('en')+pick(' 公里',' km');
 const height=km=>5+80*(410000-km)/60000;
 function buildOrbit(start,end){
   scrub.max=nights.size;
@@ -128,8 +132,10 @@ function buildOrbit(start,end){
     const stamp=local(ms+30000);
     const button=document.createElement('button');
     const title=document.createElement('b');
-    title.textContent=a.kind===0?'近地点':'远地点';
-    button.append(title,stamp.slice(5,10).replace('-','/')+' '+stamp.slice(11,16),document.createElement('br'),kmText(a.dist_km));
+    title.textContent=a.kind===0?pick('近地点','Perigee'):pick('远地点','Apogee');
+    const km=document.createElement('span');
+    km.textContent=kmText(a.dist_km);
+    button.append(title,stamp.slice(5,10).replace('-','/')+' '+stamp.slice(11,16),km);
     button.onclick=()=>show(local(ms).slice(0,10),ms,button);
     list.append(button);
   }
@@ -151,12 +157,15 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   }
   for(const b of document.querySelectorAll("#events button,#apsides button")) b.setAttribute('aria-pressed',String(b===eventButton));
   const phase=eventButton?phaseAt(ms):nights.get(date);
+  currentPhase=phase;
+  get('earlier').disabled=date===dateInput.min;
+  get('later').disabled=date===dateInput.max;
   const disk=document.querySelector('#night canvas');
-  paint(disk,phase.fraction,phase.waxing);
+  if(!MoonSurface.draw(disk,phase.fraction,phase.waxing))paint(disk,phase.fraction,phase.waxing);
   disk.style.transform='scale('+(355000/phase.km)+')';
   const distance=kmText(phase.km);
-  get('distance').textContent='距离 '+distance;
-  get('diameter').textContent='视直径 '+(2*Math.asin(1737.4/phase.km)*10800/Math.PI).toFixed(1)+'′';
+  get('distance').textContent=distance;
+  get('diameter').textContent=(2*Math.asin(1737.4/phase.km)*10800/Math.PI).toFixed(1)+'′';
   const x=(ms-midnight(key+'-01'))/(day*nights.size);
   get('cursor').setAttribute('d','M'+(310*x)+' 5v80');
   get('spot').style.left=(100*x)+'%';
@@ -166,12 +175,12 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   get('orbitValue').textContent=local(ms+30000).slice(5,16).replace('T',' ')+' · '+distance;
   const lastNew=Astronomy.SearchMoonPhase(0,new Date(ms),-32);
   const age=quarter===0?0:(ms-lastNew.date.getTime())/day;
-  get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ');
+  get('stamp').textContent=local(ms+30000).slice(0,16).replace('T',' ')+'  ·  UTC+8';
   const near = quarter===undefined && phases.indexOf(phase.name)%2===0;
-  get('name').textContent=(near?'近':'')+phase.name;
+  get('name').textContent=(near?pick('近','Near '):'')+phase.name;
   if(eventButton && get('night').getBoundingClientRect().top<0) get('night').scrollIntoView({block:'center'});
-  get('light').textContent='亮面比例 '+(phase.fraction*100).toFixed(1)+'%';
-  get('age').textContent='月龄 '+age.toFixed(1)+' 天';
+  get('light').textContent=(phase.fraction*100).toFixed(1)+'%';
+  get('age').textContent=age.toFixed(1)+pick(' 天',' d');
 }
 
 grid.onkeydown=event=>{
@@ -193,4 +202,20 @@ get('prev').onclick=()=>shift(-1);
 get('next').onclick=()=>shift(1);
 dateInput.onchange=()=>{if(dateInput.reportValidity())show(dateInput.value)};
 get('today').onclick=()=>show(local(Date.now()).slice(0,10));
-get('today').click();
+function changeDay(delta){
+  show(local(midnight(selectedDate)+delta*day).slice(0,10));
+}
+get('earlier').onclick=()=>changeDay(-1);
+get('later').onclick=()=>changeDay(1);
+document.addEventListener('beforelanguagechange',()=>{
+  history.replaceState(null,'','#'+selectedDate);
+});
+const requestedDate=location.hash.slice(1);
+dateInput.value=requestedDate;
+if(requestedDate && dateInput.validity.valid)show(requestedDate);
+else get('today').click();
+const moonCanvas = document.querySelector('#night canvas');
+MoonSurface.prepare(moonCanvas.width).then(()=>{
+  MoonSurface.draw(moonCanvas,currentPhase.fraction,currentPhase.waxing);
+}).catch(()=>{ /* Keep the vector phase illustration if the texture isn't cached. */ })
+  .finally(()=>{get('save').disabled=false});

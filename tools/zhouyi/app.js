@@ -205,7 +205,8 @@ function readEntry(h,focus=false) {
   if (focus && active) grid.scrollTop = active.offsetTop - (grid.clientHeight-active.offsetHeight)/2;
   if(focus) {
     article.focus({preventScroll:true});
-    article.scrollIntoView();
+    const top=article.getBoundingClientRect().top;
+    if(top<0||top>100) article.scrollIntoView({block:'start'});
   }
 }
 
@@ -262,6 +263,11 @@ function filterBook(preferred) {
     ['upper','lower'].every(id=>!get(id).value || get(id).value===h.trigrams[id]) &&
     (!q || (/^\d+$/.test(q) ? h.number===Number(q) : sounds.get(h).includes(sound) ||
       index.get(h).some(t=>t.zh_hans.includes(q)||t.zh_hant.includes(q)))));
+  // A short name can occur in many verses. Keep exact titles ahead of those hits.
+  if(q && !family){
+    const rank = h => [h.name.zh_hans,h.name.zh_hant,longName(h,'zh_hans'),longName(h,'zh_hant')].includes(q) ? 0 : 1;
+    matches.sort((a,b)=>rank(a)-rank(b));
+  }
   results = matches;
   syncPicker(matches);
   get('count').textContent = matches.length ? '共 '+matches.length+(family?' 卦 · 按宫序排列':' 卦 · 选一卦读原文') : '没有匹配的卦，请放宽筛选条件或重置。';
@@ -271,13 +277,18 @@ function filterBook(preferred) {
     a.href = '#gua-'+h.number;
     const n = document.createElement('small');
     n.textContent = String(h.number).padStart(2,'0');
-    a.append(n,h.name.zh_hans);
+    const name = document.createElement('span');
+    name.textContent=h.name[lang];
+    a.append(n,name);
+    a.setAttribute('aria-label', a.textContent+' · '+longName(h,lang)+' '+h.name.pinyin);
     a.onclick = e=>{
       if(a.hash===location.hash){e.preventDefault();readEntry(h,true)}
     };
     get('matches').append(a);
   }
   article.hidden = !matches.length;
+  document.querySelector('.not-found').hidden=!!matches.length;
+  get('share').disabled=!matches.length;
   if(!matches.length) return;
   const h = matches.includes(preferred)?preferred:matches[0];
   if(q && !index.get(h).some(t=>t[lang].includes(q)) && index.get(h).some(t=>t.zh_hant.includes(q)||t.zh_hans.includes(q))) toggleScript();
@@ -296,10 +307,38 @@ get('next').onclick = ()=>step(1);
 function toggleScript(){
   lang = lang==='zh_hans'?'zh_hant':'zh_hans';
   syncPicker(results);
+  get('matches').querySelectorAll('a').forEach((a,i)=>{
+    const h=results[i];
+    a.querySelector('span').textContent=h.name[lang];
+    a.setAttribute('aria-label',a.textContent+' · '+longName(h,lang)+' '+h.name.pinyin);
+  });
   get('script').textContent = lang==='zh_hans'?'繁體':'简体';
 }
 get('script').onclick = ()=>{toggleScript();readEntry(current)};
 const form = document.querySelector('form');
+get('restart').onclick=()=>{ form.reset(); get('q').focus() };
+for(const button of get('lookupTip').querySelectorAll('button')){
+  button.onclick=()=>{
+    pattern.fill('');
+    for(const id of ['upper','lower','palace'])get(id).value='';
+    get('q').value=button.textContent;
+    form.oninput();
+    if(matchMedia('(max-width: 989px)').matches&&!article.hidden)readEntry(current,true);
+  };
+}
+let shareTimer;
+get('share').onclick=async()=>{
+  if(!current||article.hidden)return;
+  const link = location.origin+location.pathname+'#gua-'+current.number;
+  clearTimeout(shareTimer);
+  try{
+    await navigator.clipboard.writeText(link);
+    get('share').textContent='链接已复制';
+    shareTimer=setTimeout(()=>get('share').textContent='复制本卦链接',1900);
+  }catch{
+    window.prompt('复制本卦链接',link);
+  }
+};
 form.oninput = event=>{
   if (event?.isComposing) return;
   if(location.hash) history.replaceState(null,'',location.pathname);

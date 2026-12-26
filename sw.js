@@ -1,9 +1,21 @@
-const CACHE='garyy-tools-paper-v69';
+const CACHE='garyy-tools-portfolio-v1';
 const OFFLINE='/offline.html';
-const SHELL=['/','/assets/kit.js','/assets/mark.svg','/assets/paper.css','/assets/home.css?v=11','/assets/home.js?v=75','/assets/lake-small.webp',OFFLINE,
-  ...['xunwu','invoice-organizer','lifepath-kline','astrological','ai-tool-nav','qr-studio','photo-palette','six-coins','bazi-calendar','tarot','plum-oracle','sky-wheel','zhouyi','ziwei','moon','hou','nine-stars','mansions','xiaoliuren','solar-time','qimen','almanac','eclipses'].map(s=>'/assets/'+s+'.svg')];
+// Keep just the portfolio and directory available on first install. Tool
+// bundles, full-size artwork, sample documents and exports are never preloaded.
+const SHELL=['/',OFFLINE,'/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
+  '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
+  '/assets/home.css?v=12','/assets/home.js?v=76','/assets/works/hello-sm.webp',
+  '/assets/library.css','/assets/library.js'];
+const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
+  '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>path.endsWith('.svg')||path.endsWith('.webp')?new Request(new URL(path,self.location),{cache:'force-cache'}):path))).then(()=>self.skipWaiting()));
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await cache.addAll(SHELL);
+    // Download small offline renditions only after the page has loaded.
+    await Promise.allSettled(THUMBNAILS.map(url=>cache.add(new Request(url,{cache:'force-cache'}))));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('garyy-tools-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
@@ -12,10 +24,12 @@ self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==location.origin||url.pathname.startsWith('/api/')||req.headers.has('Range'))return;
   const page=req.mode==='navigate';
-  if(!page&&!['script','worker','style','image','font','manifest'].includes(req.destination))return;
+  const sample=/^\/tools\/invoice-organizer\/demo\/sample-0[1-3]\.pdf$/.test(url.pathname);
+  if(!page&&!sample&&!['script','worker','style','image','font','manifest'].includes(req.destination))return;
+  // Do not persist searches, URL parameters from user input, or API responses.
+  if(!page&&url.search&&!/^\?v=[\d.]+$/.test(url.search))return;
   const key=page?url.pathname:req;
-  // Only versioned libraries and static artwork can bypass a network check.
-  const reusable=/^\/assets\/(vendor\/[\w.-]+-\d+\.\d+\.\d+\.js|[\w-]+\.(svg|webp))$/.test(url.pathname);
+  const reusable=/^\/assets\/vendor\/[\w.-]+-\d+\.\d+\.\d+\.js$/.test(url.pathname);
   const cache=caches.open(CACHE).catch(()=>null);
   const lookup=async key=>(await cache)?.match(key);
   const response=(async()=>{
@@ -25,14 +39,22 @@ self.addEventListener('fetch',event=>{
     }
     try{
       const body=await fetch(req);
-      // Let the browser start consuming the response while the copy is saved.
-      if(body.status===200&&!body.redirected){
+      if(body.status===200&&!body.redirected&&!/no-store|private/i.test(body.headers.get('Cache-Control')||'')){
         const copy=body.clone();
         return {body,save:cache.then(store=>store?.put(key,copy)).catch(()=>{})};
       }
       return {body};
     }catch{
-      const fallback=page?OFFLINE:url.pathname==='/assets/lake-wide.webp'?'/assets/lake-small.webp':null;
+      const artFallbacks={
+        '/assets/works/hello.webp':'/assets/works/hello-sm.webp',
+        '/assets/works/moon.webp':'/assets/works/moon-320.webp',
+        '/assets/works/moon-480.webp':'/assets/works/moon-320.webp',
+        '/assets/works/arch.webp':'/assets/works/arch-476.webp',
+        '/assets/works/arch-768.webp':'/assets/works/arch-476.webp',
+        '/assets/lake-small.webp':'/assets/works/lake-720.webp'
+      };
+      const fallback=page?OFFLINE:/^\/assets\/[a-z-]+\.svg$/.test(url.pathname)?
+        '/assets/mark.svg?v=2':artFallbacks[url.pathname];
       return {body:(await lookup(key))||(fallback&&await lookup(fallback))||Response.error()};
     }
   })();

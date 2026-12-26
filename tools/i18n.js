@@ -599,7 +599,7 @@ function mountUtilities(){
 `;
   document.head.appendChild(style);
   var toolsLabel=en?'Tool menu':'工具菜单';
-  menu.innerHTML='<summary title="'+toolsLabel+'" aria-label="'+toolsLabel+'">···</summary><section><a href="/">'+(en?'Gary’s Tools · Home':'返回工具箱')+'</a></section>';
+  menu.innerHTML='<summary title="'+toolsLabel+'" aria-label="'+toolsLabel+'">···</summary><section><a href="/tools/">'+(en?'All tools':'返回工具箱')+'</a></section>';
   var panel=menu.querySelector('section');
   function action(parent,text,click){
     var b=document.createElement('button');
