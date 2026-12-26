@@ -33,6 +33,9 @@ def serve(base):
                 return
             if self.path == "/offline":
                 self.path = "/offline.html"
+            if self.path in ("/work/moon/?test=503", "/work/moon/?test=404"):
+                self.send_error(int(self.path[-3:]))
+                return
             # The local static server has no Cloudflare Functions.
             if self.path == "/api/deepseek":
                 self.send_response(200)
@@ -142,6 +145,8 @@ def live_preview(page, slug, width):
 
 def portfolio(page, base, width):
     el = navigate(page, base, "/")
+    if page.context.browser.browser_type.name == "chromium" and page.evaluate("devicePixelRatio") == 1:
+        assert el("#computer img").evaluate("image => image.currentSrc").endswith("/hello-sm.webp")
     expect(el(".product")).to_have_count(4)
     assert el("#copyLink").is_visible()
     for img in el(".product img").all():
@@ -496,7 +501,7 @@ def run(browser, base, width, sweep):
 
 
 
-def offline(browser, base, width):
+def offline(browser, base, width, *, local=False):
     """Install on a fresh origin. Only the homepage is visited before saving."""
     context = browser.new_context(
         viewport={"width": width, "height": 844}, service_workers="allow",
@@ -522,6 +527,14 @@ def offline(browser, base, width):
     # Close the first tab and discard the network, including before the first
     # visit to each project. No online visit can warm an accidental dependency.
     el("#closePack").click()
+
+    # A newly started worker can miss the browser's emulated offline flag.
+    # Also reject every outbound network request, including the worker's own
+    # fetches. Responses served directly from Cache Storage stay available.
+    def disconnect(route):
+        route.abort("internetdisconnected")
+
+    context.route("**/*", disconnect)
     context.set_offline(True)
     fresh = context.new_page()
     fresh.on("pageerror", lambda error: errors.append(str(error)))
@@ -548,9 +561,17 @@ def offline(browser, base, width):
         assert not errors, errors
     el = navigate(page, base, "/tools/mansions/")
     expect(el("h1")).to_have_text("暂时离线")
+    context.unroute("**/*", disconnect)
     context.set_offline(False)
     el("#retry").click()
     expect(el("h1")).to_have_text("二十八宿")
+    if local:
+        # The saved copy can bridge a transient service failure. A real
+        # removal should still lead to the server's 404.
+        response = page.goto(base + "/work/moon/?test=503")
+        assert response.ok and response.from_service_worker
+        expect(el(".pitch h1")).to_have_text("月相历")
+        assert page.goto(base + "/work/moon/?test=404").status == 404
     el = navigate(page, base, "/#offline")
     expect(el("#packStatus")).to_have_attribute("data-state", "ready")
     el("#removePack").click()
@@ -574,7 +595,7 @@ if __name__ == "__main__":
         try:
             for w in args.widths.split(","):
                 if args.offline:
-                    offline(app, origin, int(w))
+                    offline(app, origin, int(w), local=not args.base)
                 else:
                     run(app, origin, int(w), args.sweep)
             print("PASS", args.browser, app.version, args.widths)

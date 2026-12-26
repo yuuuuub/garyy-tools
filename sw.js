@@ -1,4 +1,4 @@
-const CACHE='garyy-tools-portfolio-v2';
+const CACHE='garyy-tools-portfolio-v3';
 const OFFLINE='/offline.html';
 // Keep just the portfolio and directory available on first install. Tool
 // bundles, full-size artwork, sample documents and exports are never preloaded.
@@ -34,6 +34,11 @@ const snapshotFiles=[
   '/tools/zhouyi/app.js?v=10','/tools/zhouyi/compare.js'
 ];
 const snapshotPaths=new Set(snapshotFiles);
+// Only the shared assets with explicit revisions can skip revalidation.
+// Documents and unversioned scripts still check the server on every visit.
+const versionedAssets=new Set([...SHELL,...snapshotFiles].filter(
+  path=>path.startsWith('/assets/')&&path.includes('?v=')
+));
 async function hasSnapshot(){
   if(!await caches.has(SNAPSHOT))return false;
   const cache=await caches.open(SNAPSHOT);
@@ -92,23 +97,31 @@ self.addEventListener('fetch',event=>{
   // Do not persist searches, URL parameters from user input, or API responses.
   if(!page&&url.search&&!/^\?v=[\d.]+$/.test(url.search))return;
   const key=page?url.pathname:req;
-  const reusable=/^\/assets\/vendor\/[\w.-]+-\d+\.\d+\.\d+\.js$/.test(url.pathname);
+  const reusable=versionedAssets.has(url.pathname+url.search)||/^\/assets\/vendor\/[\w.-]+-\d+\.\d+\.\d+\.js$/.test(url.pathname);
   const cache=caches.open(CACHE).catch(()=>null);
   const lookup=async key=>(await cache)?.match(key);
+  const savedResponse=async()=>{
+    const visited=await lookup(key);
+    if(visited||!inSnapshot)return visited;
+    return caches.match(key,{cacheName:SNAPSHOT}).catch(()=>null);
+  };
   const response=(async()=>{
-    if(reusable && req.cache!=='reload'){
-      const hit=await lookup(key);
+    if(!page&&reusable&&['default','force-cache'].includes(req.cache)){
+      const hit=await savedResponse();
       if(hit)return {body:hit};
     }
     try{
       const body=await fetch(req);
+      // Temporary server failures can use a saved presentation. Preserve
+      // genuine missing pages, permission responses and deliberate removals.
+      if(body.status>=500)return {body:await savedResponse()||body};
       if(body.status===200&&!body.redirected&&!/no-store|private/i.test(body.headers.get('Cache-Control')||'')){
         const copy=body.clone();
         return {body,save:cache.then(store=>store?.put(key,copy)).catch(()=>{})};
       }
       return {body};
     }catch{
-      const cached=(await lookup(key))||(inSnapshot&&await caches.match(key,{cacheName:SNAPSHOT}));
+      const cached=await savedResponse();
       if(cached)return {body:cached};
       const artFallbacks={
         '/assets/works/hello.webp':'/assets/works/hello-sm.webp',
