@@ -15,43 +15,6 @@ if(english) {
 }
 const nights = new Map();
 
-// Project a lit sphere onto a disk. The terminator is an ellipse.
-function paint(canvas, fraction, waxing){
-  const r = canvas.width/2;
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(r,0,0,r,r,r);
-  ctx.clearRect(-1,-1,2,2);
-  ctx.save();
-  if(!waxing) ctx.scale(-1,1);
-  ctx.beginPath();
-  ctx.arc(0,0,.96,0,2*Math.PI);
-  ctx.fillStyle='#142a42';
-  ctx.fill();
-  ctx.strokeStyle='#8192a2';
-  ctx.lineWidth=.024;
-  ctx.stroke();
-  const k=1-2*fraction;
-  ctx.beginPath();
-  ctx.arc(0,0,.96,-Math.PI/2,Math.PI/2);
-  ctx.ellipse(0,0,.96*Math.abs(k),.96,0,Math.PI/2,-Math.PI/2,k>0);
-  const glow=ctx.createRadialGradient(.25,-.2,0,0,0,1);
-  glow.addColorStop(0,'#fff');
-  glow.addColorStop(1,'#bbc5d7');
-  ctx.fillStyle=glow;
-  ctx.fill();
-  ctx.clip();
-  if(!waxing) ctx.scale(-1,1);
-  if(r>60){
-    ctx.fillStyle='#836e5020';
-    for(const [x,y,size] of [[-.44,-.29,.27],[-.24,-.42,.17],[-.67,.04,.15],[-.44,.2,.1],[.2,-.38,.14],[.42,-.15,.2],[.7,-.29,.08],[.56,.12,.1],[.02,.24,.07],[-.15,.6,.06]]){
-      ctx.beginPath();
-      ctx.arc(x,y,size,0,Math.PI*2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-
 function buildMonth(year,month){
   const start=Date.UTC(year,month,1)-offset;
   const end=Date.UTC(year,month+1,1)-offset;
@@ -74,7 +37,7 @@ function buildMonth(year,month){
     disk.setAttribute('aria-hidden','true');
     const phase=MoonSurface.phaseAt(t+20*3600000);
     nights.set(date,phase);
-    paint(disk,phase.fraction,phase.waxing);
+    MoonSurface.paint(disk,phase.fraction,phase.waxing);
     if(date===today) button.setAttribute('aria-current','date');
     button.append(disk,String(Number(date.slice(-2))));
     button.dataset.date=date;
@@ -151,7 +114,7 @@ function show(date,ms=midnight(date)+20*3600000,eventButton,quarter){
   get('earlier').disabled=date===dateInput.min;
   get('later').disabled=date===dateInput.max;
   const disk=document.querySelector('#night canvas');
-  if(!MoonSurface.draw(disk,phase.fraction,phase.waxing))paint(disk,phase.fraction,phase.waxing);
+  if(!MoonSurface.draw(disk,phase.fraction,phase.waxing))MoonSurface.paint(disk,phase.fraction,phase.waxing);
   disk.style.transform='scale('+(355000/phase.km)+')';
   const distance=kmText(phase.km);
   get('distance').textContent=distance;

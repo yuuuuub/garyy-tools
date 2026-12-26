@@ -22,18 +22,43 @@ const pad=n=>String(n).padStart(2,'0');
 
 async function night(root,copy,anchor){
   const el=select(root);
+  // The cover and the first frame both show 2026-06-25 at 20:00 UTC+8.
+  // Reuse the cover until the visitor requests a different lighting angle.
+  const cover=new Image();
+  cover.src='/assets/works/moon-320.webp';
   await Promise.all([
     library('/tools/sky-wheel/astronomy.min.js'),
-    library('/tools/moon/surface.js?v=2')
+    library('/tools/moon/surface.js?v=3'),
+    cover.decode().catch(()=>{})
   ]);
   const canvas=el('canvas'),day=el('#day'),play=el('#play');
-  await MoonSurface.prepare(canvas.width);
-  const phases=Array.from({length:30},(_,i)=>MoonSurface.phaseAt(Date.UTC(2026,5,i+1,12)));
+  const phases=[];
+  let texture='idle';
+  function render(phase){
+    if(MoonSurface.draw(canvas,phase.fraction,phase.waxing))return;
+    if(day.value===day.defaultValue&&cover.naturalWidth){
+      const ctx=canvas.getContext('2d');
+      ctx.resetTransform();
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(cover,0,0,canvas.width,canvas.height);
+      return;
+    }
+    MoonSurface.paint(canvas,phase.fraction,phase.waxing);
+    if(texture!=='idle')return;
+    texture='loading';
+    // A date can change before the texture arrives. Always draw the latest.
+    MoonSurface.prepare(canvas.width).then(()=>{
+      texture='ready';
+      const latest=phases[Number(day.value)];
+      MoonSurface.draw(canvas,latest.fraction,latest.waxing);
+    }).catch(()=>{texture='unavailable'});
+  }
   day.ariaLabel=pick('2026 年 6 月日期','Day in June 2026');
   function draw(){
-    const phase=phases[Number(day.value)-1];
+    const n=Number(day.value);
+    const phase=phases[n]??=MoonSurface.phaseAt(Date.UTC(2026,5,n,12));
     const date='2026-06-'+pad(day.value);
-    MoonSurface.draw(canvas,phase.fraction,phase.waxing);
+    render(phase);
     canvas.style.transform='scale('+355000/phase.km+')';
     const name=(phase.near?pick('近','Near '):'')+phase.name;
     const light=(phase.fraction*100).toFixed(1)+'%';
@@ -53,6 +78,7 @@ async function night(root,copy,anchor){
   };
   play.onclick=()=>{
     if(timer)return pause();
+    if(texture==='unavailable')texture='idle';
     if(firstPlay||day.value==='30')day.value=1;
     firstPlay=false;
     draw();
@@ -66,6 +92,12 @@ async function night(root,copy,anchor){
   };
   day.oninput=()=>{firstPlay=false;pause();draw()};
   day.onpointerdown=pause;
+  window.addEventListener('online',()=>{
+    if(texture==='unavailable'){
+      texture='idle';
+      draw();
+    }
+  });
   pause();
   draw();
   return {pause};

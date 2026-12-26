@@ -257,12 +257,25 @@ def library(page, base, width):
     return urls
 
 
+def expect_lunar_texture(page, selector):
+    # At a bright phase the textured disk has craters at the equator.
+    # An enabled button alone could mask a permanently missing projection.
+    page.wait_for_function("""selector => {
+        const c = document.querySelector(selector);
+        const line = c.getContext('2d').getImageData(c.width/4, c.height/2, c.width/3, 1).data;
+        const reds = new Set();
+        for (let n = 0; n < line.length; n += 4) reds.add(line[n]);
+        return reds.size > 34;
+    }""", arg=selector, polling=120, timeout=18000)
+
+
 def moon(page, base, width):
     el = navigate(page, base, "/tools/moon/#2026-06-25")
     expect(el("#date")).to_have_value("2026-06-25")
     expect(el("#light")).to_have_text("82.6%")
     expect(el("#grid button")).to_have_count(30)
-    expect(el("#save")).to_be_enabled()
+    expect(el("#save")).to_be_enabled(timeout=20000)
+    expect_lunar_texture(page, "#night canvas")
     el("#later").click()
     expect(el("#date")).to_have_value("2026-06-26")
     el("#grid [aria-pressed=true]").press("ArrowDown")
@@ -392,8 +405,11 @@ def tour(page, base, width):
 
     scene("night")
     expect(el("#fraction")).to_have_text("82.6%")
+    assert not page.evaluate(r"""performance.getEntriesByType('resource')
+        .some(r => /lroc\.webp|projection\.js|pdf\.min|book\.js|color-thief/.test(r.name))""")
     el("#day").press("ArrowRight")
     expect(el("#project")).to_have_attribute("href", base + "/tools/moon/#2026-06-26")
+    expect_lunar_texture(page, ".orbit canvas")
     el("#next").click()
     scene("palette")
     expect(el("#chips button")).to_have_count(6)

@@ -74,7 +74,7 @@
       saved=result.stored??result.ready;
       busy=false;
       if(result.ready&&result.stored)display('ready',pick('已就绪。可以开始导览或单独打开项目。','Ready for offline use. Start the tour or open a project.'));
-      else if(saved)display('outdated',pick('已保留旧版离线包。联网更新后即可离线体验新导览。','An earlier copy is saved. Update it online to include the interactive tour.'));
+      else if(saved)display('outdated',pick('已保留旧版离线包。联网更新后即可离线体验最新作品。','An earlier copy is saved. Update it online to use the latest demos.'));
       else if(action==='remove')display('empty',pick('离线包已移除。收藏和浏览记录仍保留。','Offline copy removed. Favorites and history are unchanged.'));
       else display('empty',pick('约 5 MB，仅含公开资源。个人文件不会被保存。','About 5 MB. Only public resources are saved. Your files stay out of the copy.'));
     }catch(error){

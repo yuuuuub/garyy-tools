@@ -3,36 +3,79 @@
 // Cache texture coordinates and normals. Only the Sun direction changes on scrub.
 const MoonSurface = (() => {
   let disk;
+  const projection = new URL('projection.js?v=1',document.currentScript.src).href;
+
+  async function offThread(map, size) {
+    if (!window.Worker || !window.createImageBitmap || !window.OffscreenCanvas) return;
+    let bitmap, worker, timer;
+    try {
+      bitmap = await createImageBitmap(map);
+      worker = new Worker(projection,{type:'module'});
+      return await new Promise(resolve => {
+        worker.onmessage = event => resolve(event.data);
+        worker.onerror = event => { event.preventDefault(); resolve(null); };
+        worker.onmessageerror = () => resolve(null);
+        timer = setTimeout(()=>resolve(null),6000);
+        worker.postMessage({map:bitmap,size},[bitmap]);
+      });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      worker?.terminate();
+      bitmap?.close();
+    }
+  }
+
   async function prepare(size) {
     const map = new Image();
     map.src = '/assets/works/lroc.webp';
     await map.decode();
-    const buffer = document.createElement('canvas');
-    const width = buffer.width = map.naturalWidth;
-    const height = buffer.height = map.naturalHeight;
-    const ctx = buffer.getContext('2d', {willReadFrequently:true});
-    ctx.drawImage(map, 0, 0);
-    const data = ctx.getImageData(0,0,width,height).data;
-    const surface = new Float32Array(size * size * 3);
-    const r = size / 2;
-    for (let y = 0; y < size; ++y) {
-      const ny = (y+.5-r)/r;
-      const row = Math.floor(height*(.5 + Math.asin(ny)/Math.PI));
-      for (let x = 0; x < size; ++x) {
-        const nx = (x+.5-r)/r;
-        const z2 = 1 - nx*nx - ny*ny;
-        if (z2 <= 0) continue;
-        const nz = Math.sqrt(z2);
-        const col = Math.floor(width*(.5 + Math.atan2(nx,nz)/(2*Math.PI)));
-        const i = 4*(row*width+col);
-        const pixel = 3*(y*size+x);
-        const gray = .3*data[i]+.6*data[i+1]+.1*data[i+2];
-        surface[pixel] = nx;
-        surface[pixel+1] = nz;
-        surface[pixel+2] = Math.max(35,(gray-175)*1.54+194);
-      }
+    // Only the projection is expensive. Transfer the normals once and keep
+    // local draws synchronous for scrubbing and poster export.
+    let surface = await offThread(map,size);
+    if (!surface) {
+      const {project} = await import(projection);
+      surface = await project(map,size);
     }
     disk = {surface, pixels: new ImageData(size,size)};
+  }
+
+  // Project a lit sphere onto a disk. The terminator is an ellipse.
+  function paint(canvas, fraction, waxing){
+    const r = canvas.width/2;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(r,0,0,r,r,r);
+    ctx.clearRect(-1,-1,2,2);
+    ctx.save();
+    if(!waxing) ctx.scale(-1,1);
+    ctx.beginPath();
+    ctx.arc(0,0,.96,0,2*Math.PI);
+    ctx.fillStyle='#142a42';
+    ctx.fill();
+    ctx.strokeStyle='#8192a2';
+    ctx.lineWidth=.024;
+    ctx.stroke();
+    const k=1-2*fraction;
+    ctx.beginPath();
+    ctx.arc(0,0,.96,-Math.PI/2,Math.PI/2);
+    ctx.ellipse(0,0,.96*Math.abs(k),.96,0,Math.PI/2,-Math.PI/2,k>0);
+    const glow=ctx.createRadialGradient(.25,-.2,0,0,0,1);
+    glow.addColorStop(0,'#fff');
+    glow.addColorStop(1,'#bbc5d7');
+    ctx.fillStyle=glow;
+    ctx.fill();
+    ctx.clip();
+    if(!waxing) ctx.scale(-1,1);
+    if(r>60){
+      ctx.fillStyle='#836e5020';
+      for(const [x,y,size] of [[-.44,-.29,.27],[-.24,-.42,.17],[-.67,.04,.15],[-.44,.2,.1],[.2,-.38,.14],[.42,-.15,.2],[.7,-.29,.08],[.56,.12,.1],[.02,.24,.07],[-.15,.6,.06]]){
+        ctx.beginPath();
+        ctx.arc(x,y,size,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   function draw(canvas, fraction, waxing) {
@@ -67,5 +110,5 @@ const MoonSurface = (() => {
     return {fraction,km,waxing:angle<180,name:phases[index],near:index%2===0};
   }
 
-  return {prepare,draw,phaseAt};
+  return {prepare,draw,paint,phaseAt};
 })();

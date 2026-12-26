@@ -1,10 +1,10 @@
-const CACHE='garyy-tools-portfolio-v4';
+const CACHE='garyy-tools-portfolio-v5';
 const OFFLINE='/offline.html';
 // Keep just the portfolio and directory available on first install. Tool
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=14','/assets/home.js?v=76','/assets/pack.js','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=14','/assets/home.js?v=76','/assets/pack.js?v=2','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
@@ -13,7 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
-  '/tour/','/tour/tour.css?v=1','/tour/tour.js?v=1','/tour/samples.js?v=1',
+  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=2','/tour/samples.js?v=2',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
@@ -21,8 +21,8 @@ const snapshotFiles=[
   '/assets/vendor/qrcode-generator-2.0.4.js',
   '/assets/work.css?v=2','/assets/demo.js','/assets/workbench.css','/assets/detail.css','/assets/fortune.css',
   '/assets/works/lroc.webp','/assets/works/arch.webp','/assets/lake.webp','/assets/lake-small.webp',
-  '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=2',
-  '/tools/moon/moon.js?v=4','/tools/moon/print.js',
+  '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=3',
+  '/tools/moon/projection.js?v=1','/tools/moon/moon.js?v=5','/tools/moon/print.js',
   '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
   '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=3',
   '/tools/invoice-organizer/invoice.css?v=2','/tools/invoice-organizer/core.js?v=1','/tools/invoice-organizer/ledger.js?v=3',
@@ -83,7 +83,10 @@ self.addEventListener('install',event=>{
     const cache=await caches.open(CACHE);
     // Pages redirects /offline.html to /offline. A redirected response cannot
     // be replayed for a navigation which uses the manual redirect mode.
-    const [,fallback]=await Promise.all([cache.addAll(SHELL),fetch(OFFLINE)]);
+    // Reuse the exact CSS, icons and scripts just loaded by this tab. HTML
+    // and unversioned assets still revalidate on every installation.
+    const shell=SHELL.map(path=>versionedAssets.has(path)?new Request(path,{cache:'force-cache'}):path);
+    const [,fallback]=await Promise.all([cache.addAll(shell),fetch(OFFLINE)]);
     if(!fallback.ok)throw new Error('Missing offline page');
     await cache.put(OFFLINE,new Response(fallback.body,{
       headers:{'Content-Type':'text/html; charset=utf-8'}
