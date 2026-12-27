@@ -42,7 +42,7 @@ if(english){
  document.documentElement.lang='en';
  document.title='Toolbox · Gary';
  tr('title','Toolbox');tr('tagline','Useful tools for work, culture and the sky.');
- q.placeholder='Search tools';label(q,'Search tools');label(engine,'Search scope');engine.options[0].text='Site';label(el('go'),'Search');
+ label(q,'Search tools');label(engine,'Search scope');engine.options[0].text='Site';
 }
 el('lens').innerHTML=glyph('search');
 el('random').innerHTML=glyph('shuffle')+pick('随机打开','Random');
@@ -52,9 +52,26 @@ el('random').onclick=()=>{
  links[Math.floor(Math.random()*links.length)]?.click();
 };
 q.value=new URLSearchParams(location.search).get('q')||'';
-engine.value=q.value?'site':read('search_engine','site');
-if(!engine.value)engine.value='site';
-engine.onchange=()=>{write('search_engine',engine.value);render();q.focus()};
+// A remembered provider or a restored form is not a new choice to send a search.
+const tagline=el('tagline'),intro=tagline.textContent;
+const providers={google:'https://www.google.com/search?q=',baidu:'https://www.baidu.com/s?wd='};
+let scope='site';
+engine.autocomplete='off';
+tagline.setAttribute('aria-live','polite');
+if(english)engine.querySelector('[value=baidu]').textContent='Baidu';
+function changeScope(value){
+  scope=value==='google'||value==='baidu'?value:'site';
+  engine.value=scope;
+  const site=scope==='site',provider=engine.selectedOptions[0].text;
+  q.placeholder=site?pick('搜索工具或关键词','Search tools'):pick('在 '+provider+' 搜索','Search '+provider);
+  tagline.textContent=site?intro:pick('提交搜索时，关键词会发送给 '+provider+'。','Submitting sends your search to '+provider+'.');
+  if(site)q.removeAttribute('aria-describedby');
+  else q.setAttribute('aria-describedby','tagline');
+  label(el('go'),site?pick('打开首个结果','Open first result'):pick('在新标签页用 '+provider+' 搜索','Search '+provider+' in a new tab'));
+  el('go').textContent=site?'→':'↗';
+}
+engine.onchange=()=>{changeScope(engine.value);render();q.focus()};
+changeScope('site');
 const topics=el('topics');
 topics.setAttribute('aria-label',pick('工具分类','Categories'));
 const groups=[
@@ -109,7 +126,7 @@ function score(id,term){
 const nodes=new Map();
 function showTab(i){
  topic=0;
- tab=i;q.value='';render();
+ tab=i;q.value='';changeScope('site');render();
 }
 tabs.forEach((button,i)=>button.onclick=()=>showTab(i));
 modes.forEach((button,i)=>{
@@ -118,7 +135,7 @@ modes.forEach((button,i)=>{
  button.onclick=()=>{mode=button.dataset.mode;write('layout',mode);render()};
 });
 function render(){
- const term=engine.value==='site'?normalize(q.value):'';
+ const term=scope==='site'?normalize(q.value):'';
  const favs=savedList('favs'),recent=savedList('recent');
  const group=groups[topic][1];
  topics.hidden=tab!==0;
@@ -162,17 +179,20 @@ function render(){
  empty.querySelector('button').textContent=pick('查看全部工具','View all tools');
  empty.querySelector('button').onclick=()=>showTab(0);
 }
-q.oninput=()=>{if(q.value.trim()&&engine.value==='site')topic=0;render()};
+q.oninput=()=>{if(q.value.trim()&&scope==='site')topic=0;render()};
 el('find').onsubmit=e=>{
- e.preventDefault();
- if(engine.value==='site'){if(q.value.trim())cards.querySelector('a')?.click();return}
- if(q.value.trim())window.open((engine.value==='google'?'https://www.google.com/search?q=':'https://www.baidu.com/s?wd=')+encodeURIComponent(q.value.trim()),'_blank','noopener');
+  e.preventDefault();
+  const term=q.value.trim();
+  if(!term)return;
+  if(scope!==engine.value){changeScope('site');render();return}
+  if(scope==='site'){cards.querySelector('a')?.click();return}
+  window.open(providers[scope]+encodeURIComponent(term),'_blank','noopener,noreferrer');
 };
 document.addEventListener('keydown',e=>{
  if(e.isComposing||dialog.open)return;
  if((e.key==='/'&&document.activeElement!==q)||((e.ctrlKey||e.metaKey)&&e.key==='k')){e.preventDefault();q.focus();q.select()}
- if(e.key==='Escape'){q.value='';q.blur();render()}
+ if(e.key==='Escape'){q.value='';changeScope('site');q.blur();render()}
 });
-window.addEventListener('pageshow',e=>{if(e.persisted)render()});
+window.addEventListener('pageshow',e=>{if(e.persisted){changeScope('site');render()}});
 window.addEventListener('storage',render);
 render();

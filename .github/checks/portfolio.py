@@ -210,7 +210,34 @@ def portfolio(page, base, width):
     expect(el("#lang")).to_have_text("EN")
 
 
+def search_privacy(page, base):
+    """An old external choice cannot send a later search outside the site."""
+    el = navigate(page, base, "/tools/")
+    page.evaluate("localStorage.setItem('garyy_search_engine','google')")
+    page.reload()
+    expect(el("#engine")).to_have_value("site")
+    # Capture calls at the browser boundary, without contacting a search provider.
+    page.evaluate("() => { window.attempts=[]; window.open=(...args)=>window.attempts.push(args) }")
+    query = el("#query")
+    query.fill("private & test")
+    query.press("Enter")
+    assert page.evaluate("window.attempts") == []
+    el("#engine").select_option("baidu")
+    expect(el("#tagline")).to_contain_text("百度")
+    assert page.evaluate("window.attempts") == []
+    query.press("Enter")
+    assert page.evaluate("window.attempts") == [
+        ["https://www.baidu.com/s?wd=private%20%26%20test", "_blank", "noopener,noreferrer"]
+    ]
+    query.press("Escape")
+    expect(el("#engine")).to_have_value("site")
+    expect(query).to_have_value("")
+    assert page.evaluate("localStorage.getItem('garyy_search_engine')") == "google"
+    page.evaluate("localStorage.removeItem('garyy_search_engine')")
+
+
 def library(page, base, width):
+    search_privacy(page, base)
     el = navigate(page, base, "/tools/")
     cards = el("#cards article")
     expect(cards).to_have_count(23)
