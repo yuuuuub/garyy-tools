@@ -149,6 +149,20 @@ def live_preview(page, slug, width):
     preview.locator("#exitPreview").click()
     expect(preview).to_be_hidden()
     expect(page).not_to_have_url(re.compile(r"#preview$"))
+    if slug == "invoice-organizer":
+        # No metadata or edits from the live demo belong in a shared link.
+        assert not page.evaluate("Boolean(window.qrcode)")
+        page.evaluate('''() => Object.defineProperty(navigator, "clipboard", {
+          configurable: true, value: {writeText: async value => {window.sharedExample = value}}
+        })''')
+        page.locator("#shareNote").click()
+        expect(page.locator("#noteQR svg")).to_be_visible()
+        page.locator("#copyNote").click()
+        assert page.evaluate("window.sharedExample") == "https://garyy.top/work/invoice-organizer/#preview"
+        page.locator("#copyNote").press("Escape")
+        expect(page.locator("#noteShare")).to_be_hidden()
+        expect(page.locator("#shareNote")).to_be_focused()
+        fits(page, width)
     # Do not open a system printer. Check that the print action prepares
     # a QR link to the public example even if the preview has been edited.
     page.evaluate("window.print = () => window.printRequested = true")

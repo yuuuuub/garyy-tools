@@ -113,44 +113,105 @@
   window.addEventListener('hashchange',fromLink);
 })();
 
-// Print the case study and its public example, never the contents of the
-// visitor's live preview. Load the QR generator only for this action.
+// Sharing and printing use the same public example. Never read the iframe,
+// visitor-supplied query parameters or files when constructing this address.
 (() => {
   const aside=document.querySelector('.notes aside');
-  if(!aside||!window.print)return;
-  const button=document.createElement('button');
-  button.id='printNote';
-  button.type='button';
-  button.innerHTML='<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></svg>'+
-    pick('打印笔记','Print case study');
-  aside.append(button);
-  const address=document.createElement('a');
-  address.className='print-address';
+  if(!aside)return;
   const publicPage=new URL(document.querySelector('link[rel=canonical]').href);
-  if(english)publicPage.searchParams.set('lang','en');
+  if(english||explicitLanguage)publicPage.searchParams.set('lang',pick('zh-CN','en'));
   publicPage.hash='preview';
+  const qrIcon='<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6"/></svg>';
+  const printer='<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></svg>';
+  const shareLabel=pick('分享示例','Share demo');
+  const copyLabel=pick('复制链接','Copy link');
+  const qrTitle=pick('手机扫码体验','Scan to try');
+  aside.insertAdjacentHTML('beforeend',
+    '<div class="note-actions">'+
+      '<button id="printNote" type="button">'+printer+pick('打印笔记','Print case study')+'</button>'+
+      '<button id="shareNote" type="button" aria-expanded="false" aria-controls="noteShare">'+qrIcon+shareLabel+'</button>'+
+    '</div>'+
+    '<div id="noteShare" hidden>'+
+      '<div id="noteQR" aria-hidden="true"></div>'+
+      '<div><strong>'+qrTitle+'</strong>'+
+        '<p>'+pick('只分享公开示例，修改留在本页。','Your edits stay on this page.')+'</p>'+
+        '<button type="button" id="copyNote">'+glyph('copy')+'<span role="status">'+copyLabel+'</span></button>'+
+      '</div>'+
+      '<input type="text" readonly hidden aria-label="'+pick('公开示例链接','Public demo link')+'">'+
+    '</div><a class="print-address"></a>');
+  const address=aside.querySelector('.print-address');
   address.href=publicPage.href;
   address.textContent=publicPage.host+publicPage.pathname;
-  aside.append(address);
+  const share=aside.querySelector('#shareNote');
+  const panel=aside.querySelector('#noteShare');
+  const qrBox=aside.querySelector('#noteQR');
+  const copy=aside.querySelector('#copyNote');
+  const input=panel.querySelector('input');
+  const print=aside.querySelector('#printNote');
+  print.hidden=!window.print;
 
-  button.onclick=async()=>{
-    button.disabled=true;
-    if(!address.querySelector('svg')){
-      if(!window.qrcode)await new Promise(resolve=>{
+  // One on-demand local script for both actions. A blocked download must
+  // leave the text link usable and never hold up printing indefinitely.
+  let loading;
+  async function prepareQR(){
+    if(address.querySelector('svg'))return;
+    if(!window.qrcode){
+      loading??=new Promise(resolve=>{
         const script=document.createElement('script');
+        const timer=setTimeout(resolve,3000);
         script.src='/assets/vendor/qrcode-generator-2.0.4.js';
-        script.onload=script.onerror=resolve;
+        script.onload=script.onerror=()=>{clearTimeout(timer);resolve()};
         document.head.append(script);
-        setTimeout(resolve,3000);
       });
-      if(window.qrcode){
-        const qr=window.qrcode(0,'M');
-        qr.addData(publicPage.href);
-        qr.make();
-        address.insertAdjacentHTML('afterbegin',qr.createSvgTag(3,12));
-      }
+      await loading;
+      loading=null;
     }
-    button.disabled=false;
-    window.print();
+    if(!window.qrcode){
+      qrBox.hidden=true;
+      panel.querySelector('strong').textContent=pick('公开示例','Public demo');
+      return;
+    }
+    if(address.querySelector('svg'))return;
+    const qr=window.qrcode(0,'M');
+    qr.addData(publicPage.href);
+    qr.make();
+    qrBox.innerHTML=qr.createSvgTag(3,12);
+    panel.querySelector('strong').textContent=qrTitle;
+    qrBox.hidden=false;
+    address.prepend(qrBox.firstElementChild.cloneNode(true));
+  }
+
+  share.onclick=()=>{
+    panel.hidden=!panel.hidden;
+    share.setAttribute('aria-expanded',String(!panel.hidden));
+    if(!panel.hidden)prepareQR();
+  };
+  aside.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!panel.hidden){
+      panel.hidden=true;
+      share.setAttribute('aria-expanded','false');
+      share.focus();
+    }
+  });
+  let timer;
+  copy.onclick=async()=>{
+    const label=copy.querySelector('span');
+    try{
+      await navigator.clipboard.writeText(publicPage.href);
+      input.hidden=true;
+      label.textContent=pick('已复制','Copied');
+      clearTimeout(timer);
+      timer=setTimeout(()=>label.textContent=copyLabel,2400);
+    }catch{
+      label.textContent=copyLabel;
+      input.value=publicPage.href;
+      input.hidden=false;
+      input.focus();
+      input.select();
+    }
+  };
+  print.onclick=async()=>{
+    print.disabled=true;
+    try{await prepareQR()}finally{print.disabled=false;window.print()}
   };
 })();

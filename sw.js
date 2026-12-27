@@ -19,7 +19,7 @@ const snapshotFiles=[
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
   '/assets/works/invoice-organizer-view-en.webp','/Gary-Portfolio.pdf','/Gary-Portfolio-EN.pdf',
   '/assets/vendor/qrcode-generator-2.0.4.js',
-  '/assets/work.css?v=2','/assets/demo.js','/assets/workbench.css','/assets/detail.css','/assets/fortune.css',
+  '/assets/work.css?v=3','/assets/demo.js?v=3','/assets/workbench.css','/assets/detail.css','/assets/fortune.css',
   '/assets/works/lroc.webp','/assets/works/arch.webp','/assets/lake.webp','/assets/lake-small.webp',
   '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=3',
   '/tools/moon/projection.js?v=1','/tools/moon/moon.js?v=5','/tools/moon/print.js',
