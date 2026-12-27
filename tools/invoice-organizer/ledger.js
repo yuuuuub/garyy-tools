@@ -33,16 +33,36 @@
       amount:amount.validity.valid?amount.value:''
     }));
   }
+  const firstIssue=get('firstIssue'),review=get('review');
+  // Navigate only on request. Never move focus as a value becomes valid.
+  firstIssue.onclick=review.onclick=()=>{
+    const field=rows.querySelector('input[aria-invalid="true"]');
+    if(!field)return;
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'center'});
+  };
   function update(){
     const {pending,repeated,total}=InvoiceCore.review(values());
-    const duplicate=repeated.some(Boolean);
-    entries.forEach((entry,i)=>{entry.warning.hidden=!repeated[i]});
+    let issue='';
+    entries.forEach(({date,number,amount,warning},i)=>{
+      warning.hidden=!repeated[i];
+      for(const field of [date,number,amount]){
+        const duplicate=field===number&&repeated[i];
+        const invalid=duplicate||!field.validity.valid;
+        if(field.getAttribute('aria-invalid')!==String(invalid))field.setAttribute('aria-invalid',String(invalid));
+        if(invalid&&!issue)issue=duplicate?pick('查看重复号码','Review duplicate numbers'):
+          field===date?pick('核对开票日期','Check invoice date'):
+          field===number?pick('核对发票号码','Check invoice number'):pick('核对含税金额','Check invoice amount');
+      }
+    });
     if(!entries.length&&!busy)demoMode=false;
     get('quantity').textContent=entries.length+pick(' 份','');
     get('sum').textContent=total;
     get('pending').textContent=pending+pick(' 份','');
-    get('pending').classList.toggle('attention',!!pending);
-    get('review').textContent=pending?(duplicate?pick('号码重复，请修改或移除重复项。','Please fix or remove duplicate numbers.'):pick('请补全标记的字段再导出。','Complete the marked fields to export.')):'';
+    firstIssue.disabled=busy||!pending;
+    firstIssue.title=firstIssue.disabled?'':pick('定位首个待核对字段','Jump to the first field to review');
+    review.hidden=firstIssue.disabled;
+    review.textContent=issue?issue+' ↑':'';
     get('ledger').hidden=!entries.length;
     get('local').classList.toggle('populated',entries.length>0);
     get('local').classList.toggle('demo',demoMode);
