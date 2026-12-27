@@ -377,13 +377,20 @@ def palette(page, base, width):
     el("#lake").click()
     expect(el("#lake")).to_have_attribute("aria-pressed", "true")
     el("#format").select_option("HEX")
-    # A local image with a known color, generated with no disk input.
+    # Four flat colors. The one-pixel stripe falls between sample columns,
+    # and the white area is usually excluded by photo quantization.
     raw = page.evaluate("""() => {
       const c=document.createElement('canvas');
       c.width=c.height=40;
       const ctx=c.getContext('2d');
       ctx.fillStyle='#0923bf';
       ctx.fillRect(0,0,40,40);
+      ctx.fillStyle='#fff';
+      ctx.fillRect(30,0,10,40);
+      ctx.fillStyle='#efaa16';
+      ctx.fillRect(0,0,5,40);
+      ctx.fillStyle='#d71a76';
+      ctx.fillRect(9,0,1,40);
       return c.toDataURL().split(',')[1];
     }""")
     # A screenshot follows the upload path, without reading the system clipboard.
@@ -405,9 +412,14 @@ def palette(page, base, width):
     expect(el("#sample")).to_contain_text("#0923BF")
     expect(el("#status")).to_have_text("粘贴的图片")
     expect(el("#lake")).to_have_attribute("aria-pressed", "false")
+    expected = ["#0923BF", "#FFFFFF", "#EFAA16", "#D71A76"]
+    expect(el(".chip")).to_have_count(len(expected))
+    assert re.findall(r"#[0-9A-F]{6}", download(page, "#export").decode()) == expected
     el("#photo").set_input_files({"name": "blue.png", "mimeType": "image/png", "buffer": b64decode(raw)})
     expect(el("#status")).to_have_text("blue.png")
     expect(el("#sample")).to_contain_text("#0923BF")
+    el("#count").select_option("8")
+    expect(el(".chip")).to_have_count(len(expected))
     page.once("dialog", lambda dialog: dialog.dismiss())
     el("#lang").click()
     expect(el("#sample")).to_contain_text("#0923BF")

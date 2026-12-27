@@ -12,7 +12,7 @@ const samples = [
   ['example', '/assets/works/arch.webp',pick('夏日海岸','Summer coast')],
   ['lake','/assets/lake.webp',pick('山水画','Ink landscape')]
 ];
-let colors = [], manual = [], cursor = [0,0], selected;
+let colors = [], manual = [], cursor = [0,0], selected, flatColors;
 let request = 0, timer, usingFile=false;
 document.addEventListener('beforelanguagechange',event=>{
   if((usingFile||manual.length)&&!confirm(pick('切换语言会清除当前图片和手动取色，继续吗？','Switching languages will clear this photo and your samples. Continue?')))event.preventDefault();
@@ -94,8 +94,32 @@ function render(){
     swatches.append(row);
   }
 }
+// Flat graphics can lose white or a one-pixel detail when sampled. Read
+// small strips of the opaque canvas and stop at the ninth distinct color.
+function flatPalette() {
+  const totals=new Map();
+  let previous=-1,entry;
+  for(let y=0;y<source.height;y+=32){
+    const data=context.getImageData(0,y,source.width,Math.min(32,source.height-y)).data;
+    for(let i=0;i<data.length;i+=4){
+      const key=(data[i]<<16)|(data[i+1]<<8)|data[i+2];
+      if(key!==previous){
+        previous=key;
+        entry=totals.get(key);
+        if(!entry){
+          if(totals.size===8)return null;
+          entry={color:hex(data.subarray(i,i+3)),pixels:0};
+          totals.set(key,entry);
+        }
+      }
+      entry.pixels++;
+    }
+  }
+  return [...totals.values()].sort((a,b)=>b.pixels-a.pixels).map(item=>item.color);
+}
 function extract() {
-  colors=PaletteColors.extract(source,Number(count.value));
+  const limit=Number(count.value);
+  colors=flatColors?flatColors.slice(0,limit):PaletteColors.extract(source,limit);
   render();
 }
 async function loadPhoto(url,name,id) {
@@ -116,6 +140,7 @@ async function loadPhoto(url,name,id) {
     context.drawImage(image,0,0,source.width,source.height);
     manual=[];
     usingFile=!id;
+    flatColors=usingFile?flatPalette():null;
     for(const [key] of samples)byId(key).setAttribute('aria-pressed',String(id===key));
     setPoint(source.width*.45,source.height*.51);
     extract();
