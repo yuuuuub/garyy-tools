@@ -10,14 +10,30 @@ const InvoiceCore=(()=>{
     try{
       const doc=await loading.promise;
       const page=await doc.getPage(1);
-      const text=(await page.getTextContent()).items.map(i=>i.str).join('').normalize('NFKC').replace(/\s+/g,'');
-      const d=text.match(/(?:开票日期:?)?(20\d{2})[年.\/-](\d{1,2})[月.\/-](\d{1,2})/);
-      // A date may immediately follow the invoice number after whitespace removal.
-      const numberText=text.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
-      const number=numberText.match(/(?:发票号(?:码)?|票据号码|Invoice(?:No\.?|Number|#))[:：]?(\d{8,20})/i);
-      const amount=text.match(/(?:小写\)?|价税合计|Total(?:Amount)?):?[¥￥]?[+-]?[\d,]+\.\d{2}/i)?.[0].match(/[+-]?[\d,]+\.\d{2}/)?.[0];
-      return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number:number?.[1]||'',amount:amount?.replaceAll(',','')||''};
+      const {items}=await page.getTextContent();
+      return parseText(items.map(i=>i.str+(i.hasEOL?'\n':'')).join(''));
     } finally {await loading.destroy()}
+  }
+
+  function parseText(raw){
+    // Keep PDF line boundaries for totals. A substring match on "Total"
+    // also accepts "Subtotal", "Sub-total" and unrelated tax subtotals.
+    const lines=raw.normalize('NFKC').replace(/\r\n?/g,'\n').replace(/[^\S\n]+/g,'');
+    const totals=new Set();
+    // The ledger is denominated in yuan. Do not truncate extra decimals
+    // or treat a foreign currency code following a number as CNY.
+    const label=/(?:小写\)?|价税合计|^(?:Grand)?Total(?:Amount)?):?\n?(?:CNY|RMB|¥)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})(?:CNY|RMB)?(?![.,\da-z$€£%])/gim;
+    for(const match of lines.matchAll(label)){
+      totals.add(match[1].replaceAll(',',''));
+    }
+    // Conflicting amounts need a human check before either export is enabled.
+    const amount=totals.size===1?[...totals][0]:'';
+    const text=lines.replaceAll('\n','');
+    const d=text.match(/(?:开票日期:?)?(20\d{2})[年.\/-](\d{1,2})[月.\/-](\d{1,2})/);
+    // A date may immediately follow the invoice number after whitespace removal.
+    const numberText=text.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
+    const number=numberText.match(/(?:发票号(?:码)?|票据号码|Invoice(?:No\.?|Number|#))[:：]?(\d{8,20})/i);
+    return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number:number?.[1]||'',amount};
   }
 
   function samples(){
@@ -56,5 +72,5 @@ const InvoiceCore=(()=>{
       return [safe(e.name),e.date,/^\d+$/.test(n)?quote('="'+n+'"'):safe(n),e.amount===''?'':Number(e.amount).toFixed(2)].join(',');
     }).join('\r\n');
   }
-  return {extract,samples,review,csv};
+  return {extract,parseText,samples,review,csv};
 })();

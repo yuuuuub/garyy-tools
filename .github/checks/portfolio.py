@@ -398,6 +398,21 @@ def invoices(page, base, width):
     expect(el("#zip")).to_be_enabled(timeout=20000)
     expect(el(".entry")).to_have_count(3)
     expect(el("#summary")).to_contain_text(re.compile(r"1,?600\.50"))
+    amounts = [
+        ("Subtotal: 100.00\nTax: 13.00\nTotal: 113.00", "113.00"),
+        ("Sub-total 875.00\nGrand total: CNY 900.00", "900.00"),
+        ("Sub total: 680.00\nTax total: 18.25", ""),
+        ("Total: 150.00\nTotal: 500.00", ""),
+        ("Total: 9.999", ""),
+        ("Total: 9.99 USD", ""),
+        ("Total: 9.99 CNY", "9.99"),
+        ("Total amount: 1,280.00\nTotal: 1280.00", "1280.00"),
+        ("价税合计（小写）￥-1,234.56", "-1234.56"),
+        ("价 税 合 计：\n￥ 0.00", "0.00"),
+    ]
+    parsed = page.evaluate("texts => texts.map(text => InvoiceCore.parseText(text).amount)",
+                           [text for text, _ in amounts])
+    assert parsed == [amount for _, amount in amounts], parsed
     numbers = el('.entry input[type="text"]')
     assert [a.input_value() for a in numbers.all()] == ["00001001", "00001002", "00001003"]
     numbers.first.fill("00001002")
