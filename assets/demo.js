@@ -85,7 +85,13 @@
   };
   exit.onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{
-    if(location.hash==='#preview')history.replaceState(null,'',location.pathname+location.search);
+    if(dialog.open)return;
+    // Only unwind an entry created by the preview button. A shared link or
+    // the PDF may have opened this page directly with no previous note.
+    if(location.hash==='#preview'){
+      if(history.state?.casePreview)history.back();
+      else history.replaceState(null,'',location.pathname+location.search);
+    }
     link.focus({preventScroll:true});
   });
   dialog.onclick=event=>{
@@ -96,9 +102,13 @@
   link.addEventListener('click',event=>{
     if(event.button||event.ctrlKey||event.shiftKey||event.altKey||event.metaKey)return;
     event.preventDefault();
+    if(location.hash!=='#preview')history.pushState({casePreview:true},'','#preview');
     openPreview();
   });
-  function fromLink(){if(location.hash==='#preview')openPreview()}
+  function fromLink(){
+    if(location.hash==='#preview')openPreview();
+    else if(dialog.open)dialog.close();
+  }
   document.addEventListener('DOMContentLoaded',fromLink);
   window.addEventListener('hashchange',fromLink);
 })();

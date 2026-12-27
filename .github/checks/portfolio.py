@@ -101,6 +101,8 @@ def live_preview(page, slug, width):
         el('.entry input[type="number"]').first.fill("96.55")
     elif slug == "zhouyi":
         expect(el("#fullName")).to_contain_text("水雷屯")
+        el("#next").click()
+        expect(el("#fullName")).to_contain_text("山水蒙")
         el("#script").click()
 
     def check():
@@ -111,11 +113,23 @@ def live_preview(page, slug, width):
         elif slug == "invoice-organizer":
             expect(el("#summary")).to_contain_text(re.compile(r"1,?600\.55"))
         elif slug == "zhouyi":
+            expect(el("#fullName")).to_contain_text("山水蒙")
             expect(el("#script")).to_have_text("简体")
         else:
             raise AssertionError(slug)
 
     check()
+    if slug == "moon":
+        # Back returns to the case study, Forward resumes the edited demo.
+        note = page.url.split("#")[0]
+        expect(page).to_have_url(note + "#preview")
+        page.go_back()
+        expect(page).to_have_url(note)
+        expect(preview).to_be_hidden()
+        expect(entry).to_be_focused()
+        page.go_forward()
+        expect(preview).to_be_visible()
+        check()
     if width > 760:
         preview.locator('[data-size="mobile"]').click()
         expect(frame).to_have_css("width", "390px")
@@ -128,11 +142,13 @@ def live_preview(page, slug, width):
     el("body").press("Escape")
     expect(preview).to_be_hidden()
     expect(entry).to_be_focused()
+    expect(page).not_to_have_url(re.compile(r"#preview$"))
     entry.click()
     expect(frame).to_be_visible()
     check()
     preview.locator("#exitPreview").click()
     expect(preview).to_be_hidden()
+    expect(page).not_to_have_url(re.compile(r"#preview$"))
     # Do not open a system printer. Check that the print action prepares
     # a QR link to the public example even if the preview has been edited.
     page.evaluate("window.print = () => window.printRequested = true")
@@ -201,6 +217,12 @@ def portfolio(page, base, width):
         link("a.showcase img").evaluate("(i) => i.decode()")
         fits(story, width)
         live_preview(story, slug, width)
+        if slug == "moon":
+            # Closing a direct link must not take readers away from the note.
+            story.goto(base + path + "#preview")
+            link("#exitPreview").click()
+            expect(story).to_have_url(base + path)
+            expect(link("a.showcase")).to_be_focused()
         story.close()
     page.goto(base+"/?lang=en")
     expect(el("#lang")).to_have_text("中")

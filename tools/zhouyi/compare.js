@@ -43,10 +43,6 @@ for(let i=5; i>=0; i--){
 }
 
 target.onchange=()=>manual(book.hexagrams.find(h=>h.number===Number(target.value)));
-openTarget.onclick=()=>{
-  history.replaceState({base:source.number,other:other.number,mode},'','#gua-'+source.number);
-  location.hash='gua-'+other.number;
-};
 
 function update(){
   target.value=other.number;
@@ -76,7 +72,12 @@ function update(){
   openTarget.textContent=source===other?'已是当前卦':'读'+title(other)+'全文 →';
 }
 
-export function compare(h,lang){
+export function compare(h,lang,goToEntry){
+  openTarget.onclick=()=>{
+    history.replaceState({base:source.number,other:other.number,mode},'','#gua-'+source.number);
+    if(goToEntry)goToEntry(other.number);
+    else location.hash='gua-'+other.number;
+  };
   if(language!==lang){
     language=lang;
     target.replaceChildren();

@@ -1,6 +1,22 @@
 import {compare} from './compare.js';
 const get = id => document.getElementById(id);
 const article = document.querySelector('article');
+// An embedded reader shares its parent's Back stack. Only the standalone
+// reader should create a history entry for each passage.
+const preview=!!window.frameElement?.closest('#previewWindow');
+function goToEntry(number){
+  const fragment='#gua-'+number;
+  if(preview)location.replace(fragment);
+  else location.hash=fragment;
+}
+if(preview)document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const link=e.target.closest('a[href^="#"]');
+  if(link){
+    e.preventDefault();
+    location.replace(link.href);
+  }
+});
 const trigrams = new Map(book.trigrams.map(t => [t.key,t]));
 const names = ['天','泽','火','雷','风','水','山','地'];
 // Wengua 0.5.0 names and readings (CC BY-SA 4.0). Combine the two images
@@ -148,7 +164,7 @@ function showWenyan(h) {
 }
 
 function readEntry(h,focus=false) {
-  compare(h,lang);
+  compare(h,lang,goToEntry);
   current = h;
   showFamily(h);
   showWenyan(h);
@@ -173,7 +189,7 @@ function readEntry(h,focus=false) {
     button.setAttribute('aria-label',button.title);
     button.onclick = ()=>{
       if(location.hash!=='#gua-'+h.number) history.replaceState(null,'','#gua-'+h.number);
-      location.hash='gua-'+target.number;
+      goToEntry(target.number);
     };
     get('diagram').append(button);
   });
@@ -299,7 +315,7 @@ function step(delta){
   const target = results[results.indexOf(current)+delta];
   if (!target) return;
   if (location.hash !== '#gua-'+current.number) history.replaceState(null,'','#gua-'+current.number);
-  location.hash = 'gua-'+target.number;
+  goToEntry(target.number);
 }
 get('previous').onclick = ()=>step(-1);
 get('next').onclick = ()=>step(1);
