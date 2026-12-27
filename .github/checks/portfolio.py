@@ -390,9 +390,12 @@ def palette(page, base, width):
     handled = page.evaluate("""raw => {
         const data=new DataTransfer();
         data.setData("text/plain", "ordinary text");
-        const paste=()=>document.body.dispatchEvent(new ClipboardEvent("paste", {
-            clipboardData:data, bubbles:true, cancelable:true
-        }));
+        const paste=()=>{
+            // Firefox ignores clipboardData passed to the event constructor.
+            const event=new ClipboardEvent("paste",{bubbles:true,cancelable:true});
+            Object.defineProperty(event,"clipboardData",{value:data});
+            return document.body.dispatchEvent(event);
+        };
         const textIgnored=paste();
         const png=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
         data.items.add(new File([png],"screenshot.png",{type:"image/png"}));
