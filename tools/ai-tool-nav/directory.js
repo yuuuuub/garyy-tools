@@ -8,7 +8,9 @@
   const input = get('searchInput'), grid = get('toolGrid'), tabs = get('categoryTabs');
   const favoriteTab = get('btnFavorites'), sorts = document.querySelectorAll('[data-sort]');
   const size = 12;
-  let category = 0, ordering = 'heat', savedOnly = false, limit = size;
+  let category = 0, ordering = 'heat', limit = size;
+  // Only hold a return point while viewing favorites. Never persist searches.
+  let catalogView = null;
   const storageKey = 'ai_tool_nav_favs';
   const normalize = value => value.normalize('NFKC').trim().toLowerCase();
   const entries = toolsData.map(item => ({
@@ -87,7 +89,7 @@
     button.onclick = () => { category = i; resetLimit(); };
     tabs.append(button);
   });
-  function select() {
+  function select(savedOnly) {
     const term = normalize(input.value);
     const words = term.split(/\s+/);
     const matches = entries.filter(item => (!savedOnly || saved.has(item.id)) &&
@@ -110,13 +112,17 @@
     const active = document.activeElement;
     const previous = active.closest('.tool-card');
     const neighbor = previous?.nextElementSibling || previous?.previousElementSibling;
-    const tools = select(), visible = tools.slice(0,limit).map(cardFor);
+    const savedOnly = catalogView !== null;
+    const tools = select(savedOnly), visible = tools.slice(0,limit).map(cardFor);
     // Keep existing DOM and focus intact on save, append only the next batch.
     if (visible.length >= grid.children.length && Array.from(grid.children).every((c,i) => visible[i] === c)) {
       grid.append(...visible.slice(grid.children.length));
     } else grid.replaceChildren(...visible);
     get('favCount').textContent = saved.size;
     favoriteTab.setAttribute('aria-pressed',savedOnly);
+    for (const sort of sorts) sort.setAttribute('aria-pressed', sort.dataset.sort === ordering);
+    input.placeholder = savedOnly ? '搜索收藏的工具' : '搜名称、功能或标签';
+    input.setAttribute('aria-label', savedOnly ? '搜索收藏的 AI 工具' : '搜索 AI 工具');
     get('searchClear').hidden = !input.value;
     get('statsCount').textContent = '共 ' + tools.length + ' 项';
     get('emptyState').hidden = tools.length > 0;
@@ -147,13 +153,20 @@
   get('showMore').onclick = () => expand(false);
   get('showAll').onclick = () => expand(true);
   favoriteTab.onclick = () => {
-    savedOnly = !savedOnly;
-    category = 0;
-    resetLimit();
+    if (catalogView) {
+      input.value = catalogView.query;
+      ({category, ordering, limit} = catalogView);
+      catalogView = null;
+    } else {
+      catalogView = {query:input.value, category, ordering, limit};
+      input.value = '';
+      category = 0;
+      limit = size;
+    }
+    render();
   };
   for (const sort of sorts) sort.onclick = () => {
     ordering = sort.dataset.sort;
-    for (const other of sorts) other.setAttribute('aria-pressed', other === sort);
     resetLimit();
   };
   input.oninput = e => { if (!e.isComposing) resetLimit(); };
@@ -161,7 +174,7 @@
   get('searchClear').onclick = () => { input.value = ''; resetLimit(); input.focus(); };
   get('resetFilters').onclick = () => {
     category = 0;
-    savedOnly = false;
+    catalogView = null;
     get('searchClear').click();
   };
   document.addEventListener('keydown', e => {
