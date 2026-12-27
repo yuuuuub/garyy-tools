@@ -567,8 +567,28 @@ def exercise(page, slug):
         el("#root button").first.click()
         expect(el(".pairs strong")).to_have_text(["庚辰", "戊寅", "戊午", "壬子"])
     elif slug == "ai-tool-nav":
+        expect(el(".tool-card")).to_have_count(12)
+        el("#showMore").click()
+        expect(el(".tool-card")).to_have_count(24)
+        expect(el(".btn-visit").nth(12)).to_be_focused()
+        expect(el(".btn-visit").nth(12)).to_be_in_viewport()
+        el("#showAll").click()
+        expect(el(".btn-visit").nth(24)).to_be_focused()
+        expect(el(".btn-visit").nth(24)).to_be_in_viewport()
+        urls = el(".btn-visit").evaluate_all("links => links.map(link => link.href)")
+        assert len(urls) == len(set(urls)) == 90
+        assert all(link.startswith("https://") for link in urls)
         el("#searchInput").fill("ChatGPT")
         expect(el(".tool-card:visible").first).to_contain_text("ChatGPT")
+        el(".btn-fav-card").first.click()
+        el("#btnFavorites").click()
+        expect(el(".tool-card")).to_have_count(1)
+        el(".btn-fav-card").press("Enter")
+        expect(el("#btnFavorites")).to_be_focused()
+        expect(el("#btnFavorites")).to_be_in_viewport()
+        expect(el("#emptyState")).to_be_visible()
+        el("#resetFilters").click()
+        expect(el(".tool-card")).to_have_count(12)
 
 
 def run(browser, base, width, sweep):
