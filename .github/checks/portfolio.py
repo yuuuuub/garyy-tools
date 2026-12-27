@@ -386,7 +386,24 @@ def palette(page, base, width):
       ctx.fillRect(0,0,40,40);
       return c.toDataURL().split(',')[1];
     }""")
+    # A screenshot follows the upload path, without reading the system clipboard.
+    handled = page.evaluate("""raw => {
+        const data=new DataTransfer();
+        data.setData("text/plain", "ordinary text");
+        const paste=()=>document.body.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData:data, bubbles:true, cancelable:true
+        }));
+        const textIgnored=paste();
+        const png=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+        data.items.add(new File([png],"screenshot.png",{type:"image/png"}));
+        return textIgnored && !paste();
+    }""", raw)
+    assert handled
+    expect(el("#sample")).to_contain_text("#0923BF")
+    expect(el("#status")).to_have_text("粘贴的图片")
+    expect(el("#lake")).to_have_attribute("aria-pressed", "false")
     el("#photo").set_input_files({"name": "blue.png", "mimeType": "image/png", "buffer": b64decode(raw)})
+    expect(el("#status")).to_have_text("blue.png")
     expect(el("#sample")).to_contain_text("#0923BF")
     page.once("dialog", lambda dialog: dialog.dismiss())
     el("#lang").click()

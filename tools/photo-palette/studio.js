@@ -127,13 +127,13 @@ async function loadPhoto(url,name,id) {
     if(token===request&&colors.length)controls.forEach(b=>b.disabled=false);
   }
 }
-function accept(file){
+function accept(file,name){
   if(!file)return;
   if(file.size>18*1024**2||!/^image\/(jpeg|png|webp|avif)$/.test(file.type)){
     message(pick('请选择不超过 18 MB 的 JPEG、PNG、WebP 或 AVIF。','Choose a JPEG, PNG, WebP or AVIF up to 18 MB.'),5000);
     return;
   }
-  loadPhoto(URL.createObjectURL(file),file.name);
+  loadPhoto(URL.createObjectURL(file),name||file.name);
 }
 
 byId('pick').onclick=e=>{
@@ -158,6 +158,15 @@ byId('pin').onclick=()=>{
 };
 byId('upload').onclick=()=>upload.click();
 upload.onchange=()=>{accept(upload.files[0]);upload.value=''};
+// Use only files delivered by a paste gesture. Never read clipboard text or
+// load an address from pasted HTML.
+document.addEventListener('paste',e=>{
+  if(e.defaultPrevented||e.target.isContentEditable||e.target.closest?.('input,textarea,select'))return;
+  const image=Array.from(e.clipboardData?.files||[]).find(file=>file.type.startsWith('image/'));
+  if(!image)return;
+  e.preventDefault();
+  accept(image,pick('粘贴的图片','Pasted image'));
+});
 document.addEventListener('dragover',e=>{e.preventDefault();byId('picker').classList.add('over')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)byId('picker').classList.remove('over')});
 document.addEventListener('drop',e=>{
