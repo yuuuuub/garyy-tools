@@ -201,7 +201,7 @@ document.addEventListener('drop',e=>{
 });
 count.onchange=extract;
 format.onchange=()=>{if(selected){render();setPoint(...cursor)}};
-count.setAttribute('aria-label',pick('自动取色数量','Palette size'));
+count.setAttribute('aria-label',pick('自动取色上限','Automatic color limit'));
 format.setAttribute('aria-label',pick('颜色格式','Color format'));
 byId('export').onclick=()=>{
   const css=':root {\n'+all().map((c,i)=>'  --palette-'+(i+1)+': '+formatColor(c)+';').join('\n')+'\n}\n';

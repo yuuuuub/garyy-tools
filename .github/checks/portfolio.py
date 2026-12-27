@@ -412,6 +412,7 @@ def palette(page, base, width):
     expect(el("#sample")).to_contain_text("#0923BF")
     expect(el("#status")).to_have_text("粘贴的图片")
     expect(el("#lake")).to_have_attribute("aria-pressed", "false")
+    expect(el("#count option:checked")).to_have_text("最多 6 色")
     expected = ["#0923BF", "#FFFFFF", "#EFAA16", "#D71A76"]
     expect(el(".chip")).to_have_count(len(expected))
     assert re.findall(r"#[0-9A-F]{6}", download(page, "#export").decode()) == expected
