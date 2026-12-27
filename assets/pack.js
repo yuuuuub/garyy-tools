@@ -7,6 +7,8 @@
   const save=byId('savePack');
   const remove=byId('removePack');
   const tour=byId('startTour');
+  const pdf=document.querySelector('.bio a[download]');
+  let returnPoint;
   const supported='serviceWorker' in navigator && 'caches' in window;
   let busy=false;
   let saved=false;
@@ -86,22 +88,37 @@
         pick('未能完成，请检查网络和浏览器存储空间后重试。','Please check your connection and browser storage, then try again.'));
     }
   }
-  function open(){
-    if(!dialog.open)dialog.showModal();
+  function open(source){
+    if(dialog.open)return;
+    if(source)history.pushState({offlinePack:{source,top:window.scrollY}},'','#offline');
+    returnPoint=history.state?.offlinePack;
+    dialog.showModal();
     update('status');
   }
   trigger.hidden=!supported;
-  trigger.onclick=open;
+  trigger.onclick=()=>open('footer');
   save.onclick=()=>update('save');
   remove.onclick=()=>update('remove');
   if(supported)navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(dialog.open&&!busy)update('status');
   });
   dialog.addEventListener('close',()=>{
-    if(location.hash==='#offline')history.replaceState(null,'',location.pathname+location.search);
-    trigger.focus({preventScroll:true});
+    if(dialog.open||location.hash!=='#offline')return;
+    // A link straight to #offline has no opener to go back to.
+    if(returnPoint)history.back();
+    else history.replaceState(history.state,'',location.pathname+location.search);
   });
-  function fromLink(){if(location.hash==='#offline')open()}
+  function fromLink(){
+    if(location.hash==='#offline')return open();
+    if(dialog.open)dialog.close();
+    if(!returnPoint)return;
+    // Returning to a fragment can scroll to its heading instead of the button.
+    const target=returnPoint.source==='pdf'?pdf:trigger;
+    window.scrollTo({top:returnPoint.top,behavior:'instant'});
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',behavior:'instant'});
+    returnPoint=null;
+  }
   window.addEventListener('hashchange',fromLink);
   document.addEventListener('DOMContentLoaded',fromLink);
 
@@ -123,13 +140,12 @@
 
   // Download links can bypass service workers. Make the saved PDF available
   // as a short-lived blob when the browser reports that it is offline.
-  const pdf=document.querySelector('.bio a[download]');
   pdf.addEventListener('click',async event=>{
     if(navigator.onLine||!supported)return;
     event.preventDefault();
     const response=await caches.match(pdf.href).catch(()=>null);
     if(!response){
-      open();
+      open('pdf');
       return;
     }
     const file=document.createElement('a');

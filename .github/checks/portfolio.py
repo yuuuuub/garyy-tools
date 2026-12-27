@@ -778,6 +778,28 @@ def offline(browser, base, width, *, local=False):
     status = el("#packStatus")
     expect(status).to_have_attribute("data-state", "empty", timeout=18000)
     fits(page, width)
+    # A direct link can close in place. A footer visit gets its own Back
+    # step, even when the page is already at a section of the portfolio.
+    dialog, trigger = el("#offlinePack"), el("#openPack")
+    el("#closePack").click()
+    expect(page).to_have_url(base + "/")
+    el(".bio .filled").click()
+    expect(page).to_have_url(base + "/#work")
+    trigger.click()
+    expect(dialog).to_be_visible()
+    expect(page).to_have_url(base + "/#offline")
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(base + "/#work")
+    expect(trigger).to_be_focused()
+    expect(trigger).to_be_in_viewport()
+    page.go_forward()
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(base + "/#work")
+    trigger.click()
+    expect(status).to_have_attribute("data-state", "empty", timeout=18000)
     assert not page.evaluate("caches.has('garyy-offline-showcase')")
     # Simulate a previous visit before screenshot paste was available. The
     # old document must not hide the updated tool in the new offline pack.
