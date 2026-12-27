@@ -745,6 +745,16 @@ def offline(browser, base, width, *, local=False):
     expect(status).to_have_attribute("data-state", "empty", timeout=18000)
     fits(page, width)
     assert not page.evaluate("caches.has('garyy-offline-showcase')")
+    # Simulate a previous visit before screenshot paste was available. The
+    # old document must not hide the updated tool in the new offline pack.
+    page.evaluate("""async () => {
+        const name = (await caches.keys()).find(key => key.startsWith('garyy-tools-'));
+        if (!name) throw new Error('Missing runtime cache');
+        const cache = await caches.open(name);
+        await cache.put('/tools/photo-palette/', new Response('<p>Old palette</p>', {
+            headers: {'Content-Type': 'text/html', Date: new Date(0).toUTCString()}
+        }));
+    }""")
     el("#savePack").click()
     expect(status).to_have_attribute("data-state", "ready", timeout=100000)
     expect(el("#startTour")).to_be_visible()

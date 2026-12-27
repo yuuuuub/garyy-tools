@@ -114,8 +114,13 @@ self.addEventListener('fetch',event=>{
   const savedResponse=async()=>{
     const visited=await lookup(key);
     // An older presentation may still need scripts with previous revisions.
-    if(visited)return visited;
-    return caches.match(key,{cacheName:SNAPSHOT}).catch(()=>null);
+    if(visited&&(!page||!inSnapshot))return visited;
+    const saved=await caches.match(key,{cacheName:SNAPSHOT}).catch(()=>null);
+    if(!visited||!saved)return visited||saved;
+    // A saved demo and a later online visit can each update the HTML.
+    // Prefer the newer response, keeping both copies independent on removal.
+    const date=response=>Date.parse(response.headers.get('Date'))||0;
+    return date(visited)>date(saved)?visited:saved;
   };
   const response=(async()=>{
     if(!page&&reusable&&['default','force-cache'].includes(req.cache)){
