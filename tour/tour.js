@@ -1,4 +1,4 @@
-import {setup} from './samples.js?v=4';
+import {setup} from './samples.js?v=5';
 
 const get=id=>document.getElementById(id);
 const items=[

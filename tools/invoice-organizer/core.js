@@ -30,10 +30,15 @@ const InvoiceCore=(()=>{
     const amount=totals.size===1?[...totals][0]:'';
     const text=lines.replaceAll('\n','');
     const d=text.match(/(?:开票日期:?)?(20\d{2})[年.\/-](\d{1,2})[月.\/-](\d{1,2})/);
-    // A date may immediately follow the invoice number after whitespace removal.
-    const numberText=text.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
-    const number=numberText.match(/(?:发票号(?:码)?|票据号码|Invoice(?:No\.?|Number|#))[:：]?(\d{8,20})/i);
-    return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number:number?.[1]||'',amount};
+    // A label can wrap, but digits on the next line may be a quantity.
+    // Separate adjacent dates and validate the entire number before accepting it.
+    const numberText=lines.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
+    const numberLabel=/(?:发票\n?号码?|票据\n?号码|Invoice\n?(?:No\.?|Number|#)):?\n*(\d+)/gi;
+    const numbers=new Set();
+    for(const match of numberText.matchAll(numberLabel))numbers.add(match[1]);
+    const [candidate]=numbers;
+    const number=numbers.size===1&&/^\d{8,20}$/.test(candidate)?candidate:'';
+    return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number,amount};
   }
 
   function samples(){

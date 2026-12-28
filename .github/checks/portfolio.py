@@ -461,6 +461,19 @@ def invoices(page, base, width):
     parsed = page.evaluate("texts => texts.map(text => InvoiceCore.parseText(text).amount)",
                            [text for text, _ in amounts])
     assert parsed == [amount for _, amount in amounts], parsed
+    invoice_ids = [
+        ("Invoice No. 00001001\n2 x 25.00", "00001001"),
+        ("Invoice\nNumber:\r\n00001001\r\n5 x 10.00", "00001001"),
+        ("发票号码：\n００００１００２\n票据号码：00001002", "00001002"),
+        ("发票号: 00001003 2026-06-12", "00001003"),
+        ("发票号码：00112233445566778899", "00112233445566778899"),
+        ("Invoice #: 001122334455667788990", ""),
+        ("发票号码：1234567\n2", ""),
+        ("Invoice No. 00001005\n发票号码：00001006", ""),
+    ]
+    parsed = page.evaluate("texts => texts.map(text => InvoiceCore.parseText(text).number)",
+                           [text for text, _ in invoice_ids])
+    assert parsed == [number for _, number in invoice_ids], parsed
     numbers = el('.entry input[type="text"]')
     assert [a.input_value() for a in numbers.all()] == ["00001001", "00001002", "00001003"]
     numbers.first.fill("00001002")

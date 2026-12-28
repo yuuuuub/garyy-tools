@@ -185,7 +185,7 @@ async function palette(root,copy){
 
 async function ledger(root){
   const el=select(root);
-  await library('/tools/invoice-organizer/core.js?v=2');
+  await library('/tools/invoice-organizer/core.js?v=3');
   const files=await InvoiceCore.samples();
   const rows=[];
   for(const file of files){
