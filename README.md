@@ -1,4 +1,4 @@
-# Gary · 前端开发与交互设计
+# Gary · 交付研发工程师（FDE）
 
 [![Gary 的个人作品集](assets/works/portfolio.jpg)](https://garyy.top/)
 

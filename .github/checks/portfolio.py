@@ -175,6 +175,8 @@ def live_preview(page, slug, width):
 
 def portfolio(page, base, width):
     el = navigate(page, base, "/")
+    expect(page).to_have_title(re.compile("交付研发工程师"))
+    expect(el(".bio")).to_contain_text("交付研发工程师")
     if page.context.browser.browser_type.name == "chromium" and page.evaluate("devicePixelRatio") == 1:
         assert el("#computer img").evaluate("image => image.currentSrc").endswith("/hello-sm.webp")
     expect(el(".product")).to_have_count(4)
@@ -202,6 +204,8 @@ def portfolio(page, base, width):
     expect(el("html")).to_have_attribute("data-theme", "dark")
     el("#lang").click()
     expect(el("html")).to_have_attribute("lang", "en")
+    expect(page).to_have_title(re.compile("Forward Deployed Engineer"))
+    expect(el(".bio")).to_contain_text("Forward Deployed Engineer")
     expect(el("html")).to_have_attribute("data-theme", "dark")
     expect(el(".bio a[download]")).to_have_attribute("href", "/Gary-Portfolio-EN.pdf")
     fits(page, width)
