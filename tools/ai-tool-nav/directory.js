@@ -108,6 +108,9 @@
       return rank(b) - rank(a) || b.heat - a.heat;
     });
   }
+  function canResetFavorites() {
+    return catalogView !== null && saved.size > 0;
+  }
   function render() {
     const active = document.activeElement;
     const previous = active.closest('.tool-card');
@@ -125,11 +128,17 @@
     input.setAttribute('aria-label', savedOnly ? '搜索收藏的 AI 工具' : '搜索 AI 工具');
     get('searchClear').hidden = !input.value;
     get('statsCount').textContent = '共 ' + tools.length + ' 项';
-    get('emptyState').hidden = tools.length > 0;
-    const noneSaved = savedOnly && !saved.size;
-    get('emptyState').querySelector('h2').textContent = noneSaved ? '还没有收藏' : '没有找到匹配的工具';
-    get('emptyState').querySelector('p').textContent = noneSaved ?
-      '点工具右上角的爱心，即可在这里找到它。' : '试试其他关键词或切换分类。';
+    const empty = get('emptyState');
+    empty.hidden = tools.length > 0;
+    if (!tools.length) {
+      const noneSaved = savedOnly && !saved.size;
+      const filtered = canResetFavorites();
+      empty.querySelector('h2').textContent = noneSaved ? '还没有收藏' :
+        filtered ? '没有匹配的收藏' : '没有找到匹配的工具';
+      empty.querySelector('p').textContent = noneSaved ?
+        '点工具右上角的爱心，即可在这里找到它。' : '试试其他关键词或切换分类。';
+      get('resetFilters').textContent = filtered ? '查看全部收藏' : '查看全部工具';
+    }
     const remaining = tools.length - visible.length;
     get('more').hidden = !remaining;
     get('showMore').textContent = '再看 ' + Math.min(size,remaining) + ' 项';
@@ -174,6 +183,12 @@
   get('searchClear').onclick = () => { input.value = ''; resetLimit(); input.focus(); };
   get('resetFilters').onclick = () => {
     category = 0;
+    if (canResetFavorites()) {
+      input.value = '';
+      resetLimit();
+      grid.querySelector('a')?.focus();
+      return;
+    }
     catalogView = null;
     get('searchClear').click();
   };
