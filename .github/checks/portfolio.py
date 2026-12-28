@@ -571,16 +571,26 @@ def tour(page, base, width):
     el('#reel a[href="#photo-palette"]').press("ArrowRight")
     scene("ledger")
     expect(el("#sum")).to_have_text(re.compile(r"¥1,?600\.50"))
+    numbers = el("#demo tbody input")
+    first = numbers.first
+    first.fill("00112233")
+    numbers.last.fill("00001007")
     el("#duplicate").click()
     expect(el('#demo input[aria-invalid="true"]')).to_have_count(2)
     expect(el("#csv")).to_be_disabled()
     el("#duplicate").click()
-    first = el("#demo tbody input").first
+    expect(first).to_have_value("00112233")
+    expect(numbers.last).to_have_value("00001007")
     first.fill("123")
     expect(el("#csv")).to_be_disabled()
     first.fill("01234567")
+    expect(el("#csv")).to_be_enabled()
+    el("#duplicate").click()
+    expect(el("#csv")).to_be_disabled()
+    el("#duplicate").click()
+    expect(first).to_have_value("01234567")
     data = download(page, "#csv").decode("utf-8-sig")
-    assert len(data.splitlines()) == 4 and '01234567' in data and "1280.00" in data
+    assert len(data.splitlines()) == 4 and "01234567" in data and "00001007" in data and "1280.00" in data
     el("#next").click()
     scene("classic")
     expect(el("#character")).to_have_text("屯")

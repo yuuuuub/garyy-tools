@@ -194,11 +194,15 @@ async function ledger(root){
     rows.push({...data,name:file.name});
   }
   const fields=[],duplicate=el('#duplicate'),csv=el('#csv'),verdict=el('#verdict');
+  // Restore the last checked set together, including edits made before the demo.
+  let lastValid=rows;
   function data(){
     return rows.map((row,i)=>({...row,number:fields[i].validity.valid?fields[i].value:''}));
   }
   function refresh(){
-    const {pending,repeated,total}=InvoiceCore.review(data());
+    const current=data();
+    const {pending,repeated,total}=InvoiceCore.review(current);
+    if(!pending)lastValid=current;
     el('#sum').textContent=total;
     verdict.dataset.issue=String(!!pending);
     verdict.textContent=pending?pick(pending+' 份待核对',pending+' to review'):pick('已核对','Checked');
@@ -220,7 +224,7 @@ async function ledger(root){
     el('tbody').append(tr);
   }
   duplicate.onclick=()=>{
-    if(refresh())fields.forEach((field,i)=>{field.value=rows[i].number});
+    if(refresh())fields.forEach((field,i)=>{field.value=lastValid[i].number});
     else fields[0].value=fields[1].value;
     refresh();
   };

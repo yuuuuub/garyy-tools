@@ -13,7 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
-  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=3','/tour/samples.js?v=3',
+  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=4','/tour/samples.js?v=4',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
