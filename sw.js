@@ -4,7 +4,7 @@ const OFFLINE='/offline.html';
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=15','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=16','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
@@ -16,6 +16,7 @@ const snapshotFiles=[
   '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=6','/tour/samples.js?v=6',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
+  '/work/delivery/','/work/delivery/delivery.css?v=1','/work/delivery/model.mjs?v=1','/work/delivery/rehearsal.js?v=1',
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
   '/assets/works/invoice-organizer-view-en.webp','/Gary-Portfolio.pdf','/Gary-Portfolio-EN.pdf',
   '/assets/vendor/qrcode-generator-2.0.4.js',

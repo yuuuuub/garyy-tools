@@ -911,6 +911,15 @@ def offline(browser, base, width, *, local=False):
     expect(page.locator("#packStatus")).to_have_attribute("data-state", "ready")
     expect(page.locator("#savePack")).to_be_disabled()
     page.locator("#closePack").click()
+    page.locator(".rehearsal").click()
+    page.locator('input[name="pack"][value="2"]').check()
+    page.locator("#advance").click()
+    page.locator('input[name="key"][value="2"]').check()
+    page.locator("#advance").click()
+    expect(page.locator("#promote")).to_be_disabled()
+    page.locator("#rollback").click()
+    expect(page.locator("#download")).to_be_visible()
+    assert not errors, errors
     for path in ["moon", "invoice-organizer", "photo-palette", "zhouyi"]:
         study = navigate(page, base, "/work/" + path + "/")
         study(".showcase img").evaluate("i => i.decode()")
