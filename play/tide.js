@@ -206,3 +206,5 @@ canvas.onpointermove = e=>{if(canvas.hasPointerCapture(e.pointerId)) steer(e)}
 reset()
 resize()
 window.addEventListener('resize',resize)
+$('#start').textContent = '开始飞行'
+$('#start').disabled = false
