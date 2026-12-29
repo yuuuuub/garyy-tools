@@ -5,6 +5,7 @@
   const dialog=byId('offlinePack');
   const status=byId('packStatus');
   const save=byId('savePack');
+  const check=byId('checkPack');
   const remove=byId('removePack');
   const tour=byId('startTour');
   const pdf=document.querySelector('.bio a[download]');
@@ -19,6 +20,10 @@
   function display(state,text) {
     status.dataset.state=state;
     status.textContent=text;
+    if(check){
+      check.hidden=!supported||(!saved&&state!=='error');
+      check.setAttribute('aria-disabled',String(busy));
+    }
     remove.disabled=busy;
     remove.hidden=!saved;
     if(tour)tour.hidden=state!=='ready';
@@ -60,6 +65,11 @@
     }
   }
 
+  function inventory(result) {
+    if(!Number.isInteger(result.total))return '';
+    return pick('已缓存 '+result.present+' / '+result.total+' 个文件。',result.present+' of '+result.total+' files cached. ');
+  }
+
   async function update(action) {
     if(busy)return;
     if(!supported){
@@ -75,17 +85,21 @@
       // Older workers only report ready, even if the pack predates the tour.
       saved=result.stored??result.ready;
       busy=false;
-      if(result.ready&&result.stored)display('ready',pick('已就绪。可以开始导览或单独打开项目。','Ready for offline use. Start the tour or open a project.'));
-      else if(saved)display('outdated',pick('已保留旧版离线包。联网更新后即可离线体验最新作品。','An earlier copy is saved. Update it online to use the latest demos.'));
+      if(result.ready&&result.stored)display('ready',inventory(result)+pick('离线包已就绪。','Ready for offline use.'));
+      else if(saved)display('outdated',inventory(result)+pick('离线包不完整，请联网更新。','Incomplete copy. Go online to update.'));
       else if(action==='remove')display('empty',pick('离线包已移除。收藏和浏览记录仍保留。','Offline copy removed. Favorites and history are unchanged.'));
       else display('empty',pick('约 5 MB，仅含公开资源。个人文件不会被保存。','About 5 MB. Only public resources are saved. Your files stay out of the copy.'));
     }catch(error){
       busy=false;
       if(typeof error.stored==='boolean'||typeof error.ready==='boolean')saved=error.stored??error.ready;
-      const retained=action==='save'&&saved;
-      display('error',retained?
-        pick('更新未完成，先前保存的演示仍可使用。','Update failed. Your previous offline copy is still available.'):
-        pick('未能完成，请检查网络和浏览器存储空间后重试。','Please check your connection and browser storage, then try again.'));
+      if(action==='save'&&error.ready&&error.stored){
+        display('error',inventory(error)+pick('更新失败，原离线包仍齐全。','Update failed. The previous copy is complete.'));
+        if(tour)tour.hidden=false;
+      }else if(action==='save'&&error.stored){
+        display('error',inventory(error)+pick('更新失败，离线包不完整，请联网重试。','Update failed. Your copy is incomplete. Try again online.'));
+      }else{
+        display('error',pick('未能完成，请检查网络和浏览器存储空间后重试。','Please check your connection and browser storage, then try again.'));
+      }
     }
   }
   function open(source){
@@ -99,6 +113,7 @@
   trigger.onclick=()=>open('footer');
   save.onclick=()=>update('save');
   remove.onclick=()=>update('remove');
+  if(check)check.onclick=()=>update('status');
   if(supported)navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(dialog.open&&!busy)update('status');
   });

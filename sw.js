@@ -4,7 +4,7 @@ const OFFLINE='/offline.html';
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=14','/assets/home.js?v=76','/assets/pack.js?v=3','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=15','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
@@ -44,8 +44,11 @@ async function snapshotStatus(){
   if(!await caches.has(SNAPSHOT))return {stored:false,ready:false};
   const cache=await caches.open(SNAPSHOT);
   const keys=new Set((await cache.keys()).map(req=>req.url));
-  const ready=snapshotFiles.every(path=>keys.has(new URL(path,location.origin).href));
-  return {stored:keys.size>0,ready};
+  // Count only manifest matches. Files left by an older build do not
+  // compensate for a missing dependency in the current presentation.
+  const total=snapshotFiles.length;
+  const present=snapshotFiles.filter(path=>keys.has(new URL(path,location.origin).href)).length;
+  return {stored:keys.size>0,ready:present===total,present,total};
 }
 async function updateSnapshot(action){
   if(action==='remove'){
