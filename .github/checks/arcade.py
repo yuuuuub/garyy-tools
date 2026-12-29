@@ -138,18 +138,46 @@ def arcade_search(browser, base, width):
     page.close()
 
 
+def arcade_language(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 736}, has_touch=True)
+    el = page.locator
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw Error('off')}})")
+    page.goto(base + "/play/?lang=en")
+    expect(el("html")).to_have_attribute("lang", "en")
+    expect(el("#start")).to_have_text("Start flight")
+    el("#start").tap()
+    expect(el("#pause")).to_have_text("Pause")
+    page.keyboard.press("Escape")
+    expect(el("#start")).to_have_text("Resume")
+    el("#start").tap()
+    page.evaluate("lives=1; objects=[{x, y:.85, bad:true}]")
+    expect(el("h2")).to_contain_text("Game over")
+    expect(el("#start")).to_have_text("Play again")
+    expect(el("#life")).to_have_attribute("aria-label", "Lives left: 0")
+    expect(el("#best")).to_have_text("Page best 0")
+    el("header a").tap()
+    expect(page).to_have_url(base + "/tools/?lang=en#arcade")
+    expect(el("#arcade")).to_be_in_viewport()
+    el('#arcade a[href*="prism"]').tap()
+    expect(el("#back")).to_contain_text("Arcade")
+    el("#back").tap()
+    expect(page).to_have_url(base + "/tools/?lang=en#arcade")
+    expect(el("#arcade")).to_be_in_viewport()
+    page.close()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--base")
     parser.add_argument("--browser", choices=["chromium", "webkit", "firefox"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--widths", default="320,390,1440")
-    parser.add_argument("--game", choices=["all", "tide", "prism", "arcade_search"], default="all")
+    parser.add_argument("--game", choices=["all", "tide", "prism", "arcade_search", "arcade_language"], default="all")
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
         for w in args.widths.split(","):
-            for game in (tide, prism, arcade_search):
+            for game in (tide, prism, arcade_search, arcade_language):
                 if args.game in ("all", game.__name__):
                     game(browser, origin, int(w))
                     print("PASS", game.__name__, args.browser, w, flush=True)

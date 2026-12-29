@@ -24,7 +24,7 @@ if (en) {
   document.querySelector('h1').textContent = 'Prism'
 }
 if (lang === 'en' || lang === 'zh-CN') {
-  $('back').href += '?lang=' + lang
+  $('back').search = '?lang=' + lang
   $('retry').href += '?lang=' + lang
 }
 

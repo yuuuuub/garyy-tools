@@ -1,5 +1,7 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
+const en = document.documentElement.lang === 'en'
+const label = (zh, english) => en ? english : zh
 const canvas = $('canvas')
 const ctx = canvas.getContext('2d')
 const sky = document.createElement('canvas')
@@ -32,11 +34,12 @@ function finishRun() {
 }
 function showResult(record) {
   const difference = best - score
-  let detail = '收集 '+score/10+' 颗星晶'
-  if (record) detail = '新纪录！'
-  else if (difference > 0) detail = '距纪录 '+difference+' 分'
-  else if (score > 0 && difference === 0) detail = '追平纪录'
-  $('#result').textContent = '飞行 '+Math.floor(elapsed*10)/10+' 秒 · '+detail
+  let detail = label('收集 '+score/10+' 颗星晶', 'Gems: '+score/10)
+  if (record) detail = label('新纪录！', 'New record!')
+  else if (difference > 0) detail = label('距纪录 '+difference+' 分', difference+' points below best')
+  else if (score > 0 && difference === 0) detail = label('追平纪录', 'Matched your best')
+  const seconds = Math.floor(elapsed*10)/10
+  $('#result').textContent = label('飞行 '+seconds+' 秒', seconds+' s')+' · '+detail
   $('#result').classList.toggle('record', record)
 }
 readBest()
@@ -59,7 +62,8 @@ function reset() {
 function hud() {
   $('#score').textContent = String(score).padStart(4,'0')
   $('#life').textContent = '♥'.repeat(lives) + '♡'.repeat(3-lives)
-  $('#best').textContent = (pageOnly ? '本页最高分 ' : '最高分 ') + best
+  $('#life').setAttribute('aria-label', label('剩余生命 '+lives, 'Lives left: '+lives))
+  $('#best').textContent = (pageOnly ? label('本页最高分 ', 'Page best ') : label('最高分 ', 'Best ')) + best
 }
 function resize() {
   w = canvas.clientWidth
@@ -204,8 +208,9 @@ function stop(over=false) {
   $('#start').setAttribute('aria-describedby',over?'result':'rules')
   $('#pause').hidden = true
   $('#panel').hidden = false
-  $('h2').textContent = over ? (lives?'穿越成功':'飞行结束')+' · '+score+' 分' : '已暂停'
-  $('#start').textContent = over?'再飞一次':'继续飞行'
+  const outcome = lives ? label('穿越成功', 'Made it!') : label('飞行结束', 'Game over')
+  $('h2').textContent = over ? outcome+' · '+score+label(' 分', '') : label('已暂停', 'Paused')
+  $('#start').textContent = over ? label('再飞一次', 'Play again') : label('继续飞行', 'Resume')
   $('#start').focus({preventScroll:true})
 }
 function start() {
@@ -244,5 +249,5 @@ canvas.onpointermove = e=>{if(canvas.hasPointerCapture(e.pointerId)) steer(e)}
 reset()
 resize()
 window.addEventListener('resize',resize)
-$('#start').textContent = '开始飞行'
+$('#start').textContent = label('开始飞行', 'Start flight')
 $('#start').disabled = false
