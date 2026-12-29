@@ -166,18 +166,42 @@ def arcade_language(browser, base, width):
     page.close()
 
 
+def prism_retry(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 568}, has_touch=True)
+    el = page.locator
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw Error('off')}})")
+    # The module graph never starts if even one dependency is unavailable.
+    page.route("**/play/prism/optics.mjs*", lambda route: route.abort(), times=1)
+    url = base + "/play/prism/?lang=en"
+    page.goto(url)
+    retry = el("#retry")
+    expect(retry).to_be_visible()
+    expect(el("html")).to_have_attribute("lang", "en")
+    expect(el("#back")).to_have_js_property("href", base + "/tools/?lang=en#arcade")
+    expect(retry).to_have_accessible_name("Try again")
+    expect(retry).to_be_in_viewport(ratio=1)
+    expect(el("#hint")).to_be_hidden()
+    retry.tap()
+    expect(page).to_have_url(url)
+    expect(el("#choose")).to_be_enabled()
+    expect(el("#hint")).to_have_accessible_name("Hint")
+    el("#hint").tap()
+    expect(el(".cue")).to_be_focused()
+    page.close()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--base")
     parser.add_argument("--browser", choices=["chromium", "webkit", "firefox"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--widths", default="320,390,1440")
-    parser.add_argument("--game", choices=["all", "tide", "prism", "arcade_search", "arcade_language"], default="all")
+    parser.add_argument("--game", choices=["all", "tide", "prism", "arcade_search", "arcade_language", "prism_retry"], default="all")
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
         for w in args.widths.split(","):
-            for game in (tide, prism, arcade_search, arcade_language):
+            for game in (tide, prism, arcade_search, arcade_language, prism_retry):
                 if args.game in ("all", game.__name__):
                     game(browser, origin, int(w))
                     print("PASS", game.__name__, args.browser, w, flush=True)

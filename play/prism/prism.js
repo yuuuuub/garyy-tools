@@ -3,12 +3,11 @@ import { board, nearest, slant, solutions, trace } from './optics.mjs?v=1'
 
 const $ = id => document.getElementById(id)
 const two = n => String(n).padStart(2, '0')
-const lang = new URLSearchParams(location.search).get('lang')
+const en = document.documentElement.lang === 'en'
 const prefix = 'prism.v1.'
 const scores = []
-let en = lang === 'en', persistent = true, current = 0
+let persistent = true, current = 0
 try {
-  if (!lang) en = localStorage.getItem('garyy_lang') === 'en'
   current = Number(localStorage.getItem(prefix + 'level'))
   levels.forEach((_, i) => {
     const best = Number(localStorage.getItem(prefix + i))
@@ -17,16 +16,6 @@ try {
 } catch { persistent = false }
 
 const text = (zh, eng) => en ? eng : zh
-if (en) {
-  document.documentElement.lang = 'en'
-  document.title = 'Prism · Gary'
-  document.querySelectorAll('[data-en]').forEach(node => node.textContent = node.dataset.en)
-  document.querySelector('h1').textContent = 'Prism'
-}
-if (lang === 'en' || lang === 'zh-CN') {
-  $('back').search = '?lang=' + lang
-  $('retry').href += '?lang=' + lang
-}
 
 function save(key, value) {
   if (persistent) {
