@@ -6,8 +6,46 @@ const sky = document.createElement('canvas')
 const bg = sky.getContext('2d')
 const cyan = '#71ffff', red = '#ff496e'
 let w, h, unit, frame, last, state, elapsed, next, score, lives, x, target, objects, sparks
-let best = 0
-try { best = Number(localStorage.getItem('star-tide.best')) || 0 } catch {}
+const bestKey = 'star-tide.best'
+let best = 0, pageOnly = false
+function readBest() {
+  try {
+    const value = Number(localStorage.getItem(bestKey))
+    best = Number.isSafeInteger(value) && value > 0 ? value : 0
+  } catch {
+    pageOnly = true
+  }
+}
+function finishRun() {
+  // Another tab may have set a higher score since this page opened.
+  if (!pageOnly) readBest()
+  const record = score > best
+  if (record) {
+    best = score
+    if (!pageOnly) {
+      try { localStorage.setItem(bestKey, String(best)) }
+      catch { pageOnly = true }
+    }
+  }
+  showResult(record)
+  hud()
+}
+function showResult(record) {
+  const difference = best - score
+  let detail = '收集 '+score/10+' 颗星晶'
+  if (record) detail = '新纪录！'
+  else if (difference > 0) detail = '距纪录 '+difference+' 分'
+  else if (score > 0 && difference === 0) detail = '追平纪录'
+  $('#result').textContent = '飞行 '+Math.floor(elapsed*10)/10+' 秒 · '+detail
+  $('#result').classList.toggle('record', record)
+}
+readBest()
+window.addEventListener('storage', event => {
+  if (pageOnly || (event.key !== bestKey && event.key !== null)) return
+  readBest()
+  hud()
+  if (state === 'done') showResult(false)
+})
 const keys = new Set()
 function reset() {
   elapsed = score = 0
@@ -21,7 +59,7 @@ function reset() {
 function hud() {
   $('#score').textContent = String(score).padStart(4,'0')
   $('#life').textContent = '♥'.repeat(lives) + '♡'.repeat(3-lives)
-  $('#best').textContent = '最高分 ' + best
+  $('#best').textContent = (pageOnly ? '本页最高分 ' : '最高分 ') + best
 }
 function resize() {
   w = canvas.clientWidth
@@ -159,11 +197,11 @@ function stop(over=false) {
   keys.clear()
   state = over?'done':'paused'
   $('section').classList.remove('playing')
-  if(over && score>best) {
-    best = score
-    try { localStorage.setItem('star-tide.best',String(best)) } catch {}
-    hud()
-  }
+  if(over) finishRun()
+  $('#panel').classList.toggle('finished',over)
+  $('#rules').hidden = over
+  $('#result').hidden = !over
+  $('#start').setAttribute('aria-describedby',over?'result':'rules')
   $('#pause').hidden = true
   $('#panel').hidden = false
   $('h2').textContent = over ? (lives?'穿越成功':'飞行结束')+' · '+score+' 分' : '已暂停'
