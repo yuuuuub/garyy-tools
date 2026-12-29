@@ -96,18 +96,60 @@ def prism(browser, base, width):
     page.close()
 
 
+def arcade_search(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 760}, has_touch=True)
+    el = page.locator
+    page.goto(base + "/tools/")
+    query = el("#query")
+    search = el("#arcade a:visible")
+    expect(el("#count")).to_have_text("23")
+    for term, url in [("折光", "/play/prism/"), ("Star Tide", "/play/"), ("ＰＲＩＳＭ", "/play/prism/")]:
+        query.fill(term)
+        expect(el("#empty")).to_be_hidden()
+        expect(search).to_have_count(1)
+        expect(search).to_have_attribute("href", url)
+        expect(el("#count")).to_have_text("01")
+    for term in ["网页游戏", "小游戏", "游戏厅", "game"]:
+        query.fill(term)
+        expect(search).to_have_count(2)
+    query.fill("zhe guang")
+    expect(search).to_have_count(1)
+    assert page.url == base + "/tools/"
+    query.press("Enter")
+    expect(page).to_have_url(base + "/play/prism/")
+    page.goto(base + "/tools/?q=arcade&lang=en")
+    expect(search).to_have_count(2)
+    expect(el("#count")).to_have_text("02")
+    expect(el("#random")).to_be_enabled()
+    el('[data-tab="1"]').click()
+    query.fill("Prism")
+    expect(el("#empty")).to_be_visible()
+    expect(search).to_have_count(0)
+    el('a[href="#arcade"]').tap()
+    expect(search).to_have_count(2)
+    expect(query).to_have_value("Prism")
+    el('[data-tab="0"]').click()
+    query.fill("zz-no-such-match")
+    expect(el("#empty")).to_be_visible()
+    expect(search).to_have_count(0)
+    query.fill("星潮")
+    query.press("Enter")
+    expect(page).to_have_url(base + "/play/?lang=en")
+    page.close()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--base")
     parser.add_argument("--browser", choices=["chromium", "webkit", "firefox"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--widths", default="320,390,1440")
-    parser.add_argument("--game", choices=["all", "tide", "prism"], default="all")
+    parser.add_argument("--game", choices=["all", "tide", "prism", "arcade_search"], default="all")
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
         for w in args.widths.split(","):
-            for game in (tide, prism):
+            for game in (tide, prism, arcade_search):
                 if args.game in ("all", game.__name__):
                     game(browser, origin, int(w))
                     print("PASS", game.__name__, args.browser, w, flush=True)

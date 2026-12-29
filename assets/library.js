@@ -1,6 +1,31 @@
 'use strict';
 
 const el=id=>document.getElementById(id);
+// Keep the two shelves separate. Games participate in local searches, never
+// in the tool count, favorites or recent tools on a normal directory visit.
+const arcade=el('arcade');
+const gameIndex=Array.from(arcade?.querySelectorAll('a')||[],link=>({
+ link,
+ words:('游戏厅 网页游戏 小游戏 arcade games '+(link.dataset.search||link.textContent)).toLowerCase().split(' ')
+}));
+let gameResults=[];
+function filterGames(term){
+ const tokens=term.normalize('NFKC').toLowerCase().split(/\s+/);
+ const matches=[];
+ for(const {link,words} of gameIndex){
+  const found=!tab&&!topic&&tokens.every(t=>words.some(word=>word.includes(t)));
+  link.hidden=!!term&&!found;
+  if(term&&found)matches.push(link);
+ }
+ if(arcade)arcade.hidden=!!term&&!matches.length;
+ return matches;
+}
+// Jumping to the whole arcade doesn't discard a search or switch tabs.
+document.querySelector('a[href="#arcade"]')?.addEventListener('click',()=>filterGames(''));
+function resultLinks(){
+ return [...cards.querySelectorAll('a'),...gameResults];
+}
+
 const collection=[
   ['moon','月相历','看月亮盈亏与远近，保存专属月相图。','Moon Calendar','Explore lunar phases, perigee and apogee.','月相 日历 月相图 月相海报 月亮 满月 新月 上弦 下弦 月龄 朔望 近地点 远地点 地月距离 月球轨道 视直径 perigee apogee 天文 moon phase'],
   ['photo-palette','照片取色','手动或自动取色，导出 CSS 和 PNG 色卡。','Photo Palette','Extract a color palette from any photo.','配色 提取 颜色 图像 设计 样式 CSS RGB HEX HSL 色卡 色板 对比度'],
@@ -48,7 +73,7 @@ el('lens').innerHTML=glyph('search');
 el('random').innerHTML=glyph('shuffle')+pick('随机打开','Random');
 label(el('random'),pick('随机打开','Random tool'));
 el('random').onclick=()=>{
- const links=cards.querySelectorAll('a');
+ const links=resultLinks();
  links[Math.floor(Math.random()*links.length)]?.click();
 };
 q.value=new URLSearchParams(location.search).get('q')||'';
@@ -135,6 +160,7 @@ modes.forEach((button,i)=>{
  button.onclick=()=>{mode=button.dataset.mode;write('layout',mode);render()};
 });
 function render(){
+ gameResults=filterGames(scope==='site'?q.value.trim():'');
  const term=scope==='site'?normalize(q.value):'';
  const favs=savedList('favs'),recent=savedList('recent');
  const group=groups[topic][1];
@@ -147,7 +173,7 @@ function render(){
  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
  modes.forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
  tr('heading',term?pick('搜索结果','Results'):pick(['全部工具','我的收藏','最近使用'][tab],['All tools','Favorites','Recent'][tab]));
- tr('count',String(shown.length).padStart(2,'0'));
+ tr('count',String(shown.length+gameResults.length).padStart(2,'0'));
  cards.className=mode;
  const ordered=[];
  for(const [id,zh,desc,en,engDesc] of shown){
@@ -173,8 +199,8 @@ function render(){
   ordered.push(article);
  }
  if(cards.childElementCount!==ordered.length||ordered.some((a,i)=>cards.children[i]!==a))cards.replaceChildren(...ordered);
- el('random').disabled=!shown.length;
- empty.hidden=shown.length!==0;
+ el('random').disabled=!shown.length&&!gameResults.length;
+ empty.hidden=!!(shown.length||gameResults.length);
  empty.querySelector('p').textContent=term?pick('没有匹配的工具，请换个关键词。','No matches. Try another keyword.'):tab===1?pick('点击工具右上角的爱心，即可在这里找到它。','Tap a heart to save a tool here.'):pick('打开过的工具会出现在这里。','Your recent tools will appear here.');
  empty.querySelector('button').textContent=pick('查看全部工具','View all tools');
  empty.querySelector('button').onclick=()=>showTab(0);
@@ -185,7 +211,7 @@ el('find').onsubmit=e=>{
   const term=q.value.trim();
   if(!term)return;
   if(scope!==engine.value){changeScope('site');render();return}
-  if(scope==='site'){cards.querySelector('a')?.click();return}
+  if(scope==='site'){resultLinks()[0]?.click();return}
   window.open(providers[scope]+encodeURIComponent(term),'_blank','noopener,noreferrer');
 };
 document.addEventListener('keydown',e=>{
