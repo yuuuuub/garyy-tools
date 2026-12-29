@@ -461,6 +461,23 @@ def invoices(page, base, width):
     parsed = page.evaluate("texts => texts.map(text => InvoiceCore.parseText(text).amount)",
                            [text for text, _ in amounts])
     assert parsed == [amount for _, amount in amounts], parsed
+    dates = [
+        ("Due Date: 2026-05-09\nInvoice Date: 2026-04-09", "2026-04-09"),
+        ("服务日期：2025-03-01\n开 票 日 期：2025 年 3 月 7 日", "2025-03-07"),
+        ("发票号码：00001001\n开票日期：2026-06-1\n2 × 300", "2026-06-01"),
+        ("开票时间：\n２０２４年２月２９日 10:01", "2024-02-29"),
+        ("Issue Date:\n2024/2/29\n开具日期：2024.02.29", "2024-02-29"),
+        ("Invoice Date: 2026-05-01\nIssue Date: 2026-05-02", ""),
+        ("Due Date: 2026-03-07", ""),
+        ("Date 2026-01-07\nService Date: 2026-01-04", "2026-01-07"),
+        ("Invoice Date: 2026-02-29\nDate: 2026-02-28", ""),
+        ("Date: 2026-06-121", ""),
+        ("2026-07-08", "2026-07-08"),
+        ("2026-07-08\n2026-07-09", ""),
+    ]
+    parsed = page.evaluate("texts => texts.map(text => InvoiceCore.parseText(text).date)",
+                           [text for text, _ in dates])
+    assert parsed == [date for _, date in dates], parsed
     invoice_ids = [
         ("Invoice No. 00001001\n2 x 25.00", "00001001"),
         ("Invoice\nNumber:\r\n00001001\r\n5 x 10.00", "00001001"),

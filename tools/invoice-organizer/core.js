@@ -15,10 +15,36 @@ const InvoiceCore=(()=>{
     } finally {await loading.destroy()}
   }
 
+  function issueDate(text){
+    // Keep the date on its own line. A quantity below a single-digit day
+    // must not turn June 1 into June 12. Labels can wrap to the next line.
+    const source=text.replace(/[^\S\n]+/g,' ');
+    const explicit=/(?:开\s*票\s*(?:日\s*期|时\s*间)|开\s*具\s*日\s*期|填\s*开\s*日\s*期|\b(?:invoice\s*date|issue\s*date|date\s*of\s*issue|date\s*issued|issued\s*on)(?![a-z]))/gi;
+    let labels=[...source.matchAll(explicit)];
+    if(!labels.length)labels=[...source.matchAll(/^ *(?:日期|date)(?=[:\s\d])/gim)];
+    // Never borrow a due or service date when the invoice date is absent.
+    if(!labels.length&&!/date|日期|到期|期限/i.test(source)){
+      labels=[...source.matchAll(/^ *(?=20\d{2} *[年.\/-])/gm)];
+    }
+    const dates=new Set();
+    for(const label of labels){
+      const offset=label.index+label[0].length;
+      const match=source.slice(offset,offset+48).match(/^ *:? *\n? *(20\d{2}) *(年|[.\/-]) *(\d{1,2}) *(月|[.\/-]) *(\d{1,2})(?!\d)/);
+      if(!match)return '';
+      const [,year,a,month,b,day]=match;
+      if((a==='年'?'月':a)!==b)return '';
+      const iso=year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0');
+      if(new Date(Date.UTC(+year,+month-1,+day)).toISOString().slice(0,10)!==iso)return '';
+      dates.add(iso);
+    }
+    return dates.size===1?[...dates][0]:'';
+  }
+
   function parseText(raw){
     // Keep PDF line boundaries for totals. A substring match on "Total"
     // also accepts "Subtotal", "Sub-total" and unrelated tax subtotals.
-    const lines=raw.normalize('NFKC').replace(/\r\n?/g,'\n').replace(/[^\S\n]+/g,'');
+    const normalized=raw.normalize('NFKC').replace(/\r\n?/g,'\n');
+    const lines=normalized.replace(/[^\S\n]+/g,'');
     const totals=new Set();
     // The ledger is denominated in yuan. Do not truncate extra decimals
     // or treat a foreign currency code following a number as CNY.
@@ -28,8 +54,6 @@ const InvoiceCore=(()=>{
     }
     // Conflicting amounts need a human check before either export is enabled.
     const amount=totals.size===1?[...totals][0]:'';
-    const text=lines.replaceAll('\n','');
-    const d=text.match(/(?:开票日期:?)?(20\d{2})[年.\/-](\d{1,2})[月.\/-](\d{1,2})/);
     // A label can wrap, but digits on the next line may be a quantity.
     // Separate adjacent dates and validate the entire number before accepting it.
     const numberText=lines.replace(/20\d{2}[年.\/-]\d{1,2}[月.\/-]\d{1,2}/g,' ');
@@ -38,7 +62,7 @@ const InvoiceCore=(()=>{
     for(const match of numberText.matchAll(numberLabel))numbers.add(match[1]);
     const [candidate]=numbers;
     const number=numbers.size===1&&/^\d{8,20}$/.test(candidate)?candidate:'';
-    return {date:d?d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0'):'',number,amount};
+    return {date:issueDate(normalized),number,amount};
   }
 
   function samples(){

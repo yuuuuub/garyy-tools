@@ -13,7 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
-  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=5','/tour/samples.js?v=5',
+  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=6','/tour/samples.js?v=6',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
@@ -25,7 +25,7 @@ const snapshotFiles=[
   '/tools/moon/projection.js?v=1','/tools/moon/moon.js?v=5','/tools/moon/print.js',
   '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
   '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=6',
-  '/tools/invoice-organizer/invoice.css?v=3','/tools/invoice-organizer/core.js?v=3','/tools/invoice-organizer/ledger.js?v=4',
+  '/tools/invoice-organizer/invoice.css?v=3','/tools/invoice-organizer/core.js?v=4','/tools/invoice-organizer/ledger.js?v=4',
   ...['pdf.min.mjs','pdf.worker.min.mjs','fflate.js'].map(name=>'/tools/invoice-organizer/vendor/'+name),
   ...['Adobe-GB1-UCS2','GB-EUC-H','GBK-EUC-H','UniGB-UCS2-H','UniGB-UTF16-H']
     .map(name=>'/tools/invoice-organizer/vendor/cmaps/'+name+'.bcmap'),
