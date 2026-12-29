@@ -54,16 +54,61 @@ def tide(browser, base, width):
     context.close()
 
 
+def prism(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 768}, has_touch=True)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: errors.append(req.url)
+            if req.method != "GET" or not req.url.startswith(base + "/") else None)
+    el = page.locator
+    page.goto(base + "/tools/")
+    el('a[href="#arcade"]').tap()
+    expect(el("#arcade")).to_be_in_viewport()
+    el('#arcade a[href="/play/prism/"]').tap()
+    expect(el("#choose")).to_be_enabled()
+    el("#guide").tap()
+    expect(el("#info")).to_be_visible()
+    page.keyboard.press("Escape")
+    el(".mirror").last.tap()
+    el("#undo").tap()
+    expect(el("#moves")).to_have_text("0")
+    el(".mirror").last.tap()
+    el("#reset").tap()
+    expect(el("#moves")).to_have_text("0")
+    for index in range(1, 13):
+        expect(el("#level")).to_contain_text(f"{index:02d} /")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        for step in range(int(el("#par").inner_text())):
+            el("#hint").tap()
+            expect(el(".cue")).to_be_focused()
+            if step % 2 == 0:
+                page.keyboard.press("Enter")
+            else:
+                el(".cue").tap()
+            expect(el("#moves")).to_have_text(str(step + 1))
+        expect(el("#next")).to_be_focused()
+        el("#next").tap()
+    expect(el("#list .cleared")).to_have_count(12)
+    page.reload()
+    el("#choose").tap()
+    expect(el("#list .cleared")).to_have_count(12)
+    assert not errors, errors
+    page.close()
+
+
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--base")
     parser.add_argument("--browser", choices=["chromium", "webkit", "firefox"], default="chromium")
     parser.add_argument("--executable")
     parser.add_argument("--widths", default="320,390,1440")
+    parser.add_argument("--game", choices=["all", "tide", "prism"], default="all")
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
         for w in args.widths.split(","):
-            tide(browser, origin, int(w))
-            print("PASS", args.browser, w, flush=True)
+            for game in (tide, prism):
+                if args.game in ("all", game.__name__):
+                    game(browser, origin, int(w))
+                    print("PASS", game.__name__, args.browser, w, flush=True)
         browser.close()
