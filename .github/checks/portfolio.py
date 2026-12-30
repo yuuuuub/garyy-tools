@@ -751,6 +751,18 @@ def exercise(page, slug):
         favorites.click()
         favorites.click()
         expect(el(".tool-card")).to_have_count(24)
+        # The fixed return button can line up with any row while scrolling.
+        # Leave room for the entire tap target and its 6px focus outline.
+        el("#more").scroll_into_view_if_needed()
+        top = el("#backTop")
+        expect(top).to_be_visible()
+        edge = el(".btn-fav-card, .badge, #showMore, #showAll").evaluate_all(
+            "items => Math.max(...items.map(item => item.getBoundingClientRect().right))"
+        )
+        assert top.bounding_box()["x"] - edge >= 6, (page.viewport_size, edge)
+        top.click()
+        expect(el("#searchInput")).to_be_focused()
+        expect(top).to_be_hidden()
         el("#showAll").click()
         expect(el(".btn-visit").nth(24)).to_be_focused()
         expect(el(".btn-visit").nth(24)).to_be_in_viewport()
