@@ -5,6 +5,33 @@ from playwright.sync_api import expect, sync_playwright
 from portfolio import download, fits, serve
 
 
+def retry_without_storage(browser, base):
+    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True,
+                            service_workers="block")
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw Error('off')}})")
+    # A failed import prevents the whole rehearsal from starting.
+    page.route("**/work/delivery/model.mjs*", lambda route: route.abort(), times=1)
+    url = base + "/work/delivery/?lang=en"
+    page.goto(url)
+    el = page.locator
+    expect(el("#lab")).to_be_hidden()
+    expect(el("#failure")).to_be_visible()
+    expect(el("#retry")).to_have_accessible_name("Try again")
+    offline = el("#failure").get_by_role("link", name="Check offline copy")
+    expect(offline).to_have_js_property("href", base + "/?lang=en#offline")
+    for link in [el("#retry"), offline]:
+        expect(link).to_be_in_viewport(ratio=1)
+        assert link.bounding_box()["height"] >= 44
+    fits(page, 320)
+    el("#retry").tap()
+    expect(page).to_have_url(url)
+    expect(el("#lab")).to_be_visible()
+    expect(el("#failure")).to_be_hidden()
+    expect(el("#step")).to_have_text("Which build will run?")
+    page.close()
+    print("PASS 320 en retry without storage", flush=True)
+
+
 def run(browser, base, width, english):
     touch = width < 760
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=touch,
@@ -86,6 +113,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with serve(args.base) as origin, sync_playwright() as pw:
         app = getattr(pw, args.browser).launch(executable_path=args.executable)
+        retry_without_storage(app, origin)
         run(app, origin, 390, False)
         run(app, origin, 1440, True)
         app.close()
