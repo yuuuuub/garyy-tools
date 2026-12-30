@@ -4,7 +4,7 @@ const OFFLINE='/offline.html';
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=16','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=17','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];

@@ -949,11 +949,25 @@ def offline(browser, base, width, *, local=False):
         navigate(page, base, path)
         expect(page.locator("#casebook")).to_be_hidden()
         assert download(page, ".bio a[download]") == Path(name).read_bytes()
-    navigate(page, base, "/?lang=zh-CN#offline")
-    expect(page.locator("#packStatus")).to_have_attribute("data-state", "ready")
-    expect(page.locator("#savePack")).to_be_disabled()
-    page.locator("#closePack").click()
-    page.locator(".rehearsal").click()
+    for lang, title in [("en", "Release rehearsal"), ("zh-CN", "交付演练")]:
+        el = navigate(page, base, f"/?lang={lang}#offline")
+        expect(el("#packStatus")).to_have_attribute("data-state", "ready")
+        expect(el("#savePack")).to_be_disabled()
+        if width < 761:
+            page.set_viewport_size({"width": 320, "height": 568})
+            expect(el("#savePack")).to_be_in_viewport(ratio=0.99)
+            page.set_viewport_size({"width": width, "height": 844})
+        assert el("#offlinePack").evaluate("d => d.scrollWidth <= d.clientWidth")
+        entry = el("#offlinePack .demo-links a").first
+        expect(entry).to_be_in_viewport()
+        expect(entry.locator("b")).to_have_text(title)
+        if width < 761:
+            entry.tap()
+        else:
+            entry.press("Enter")
+        expect(page).to_have_url(base + f"/work/delivery/?lang={lang}")
+        expect(el("h1")).to_have_text(title)
+        expect(el("#lab")).to_be_visible()
     page.locator('input[name="pack"][value="2"]').check()
     page.locator("#advance").click()
     page.locator('input[name="key"][value="2"]').check()
