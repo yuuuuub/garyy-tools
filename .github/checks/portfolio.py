@@ -795,6 +795,36 @@ def exercise(page, slug):
         expect(el("#resetFilters")).to_have_text("查看全部工具")
         el("#resetFilters").click()
         expect(el(".tool-card")).to_have_count(12)
+        ai_favorites_focus(page)
+
+
+def ai_favorites_focus(page):
+    """A background tab can remove an earlier favorite or the focused one."""
+    el = page.locator
+    el('[data-sort="heat"]').click()
+    other = page.context.new_page()
+    try:
+        other.goto(page.url)
+        hearts = other.locator(".btn-fav-card")
+        for i in range(9):
+            hearts.nth(i).click()
+        expect(el("#favCount")).to_have_text("9")
+        page.bring_to_front()
+        el("#btnFavorites").click()
+        links = el(".btn-visit")
+        links.nth(4).focus()
+        links.nth(4).evaluate("link => link.scrollIntoView({block: 'start'})")
+        # The same link moves up one slot, then its neighbor takes its place.
+        # Enter must still visit a website, never remove another favorite.
+        for removed, remaining in [(0, 8), (4, 7)]:
+            hearts.nth(removed).click()
+            expect(links).to_have_count(remaining)
+            expect(links.nth(3)).to_be_focused()
+            expect(links.nth(3)).to_be_in_viewport(ratio=1)
+        el(".btn-fav-card").last.press("Enter")
+        expect(el(".btn-fav-card").last).to_be_focused()
+    finally:
+        other.close()
 
 
 def run(browser, base, width, sweep):

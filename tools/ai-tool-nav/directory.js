@@ -114,6 +114,7 @@
   function render() {
     const active = document.activeElement;
     const previous = active.closest('.tool-card');
+    const bounds = previous && active.getBoundingClientRect();
     const neighbor = previous?.nextElementSibling || previous?.previousElementSibling;
     const savedOnly = catalogView !== null;
     const tools = select(savedOnly), visible = tools.slice(0,limit).map(cardFor);
@@ -144,9 +145,16 @@
     get('showMore').textContent = '再看 ' + Math.min(size,remaining) + ' 项';
     get('showAll').hidden = remaining <= size;
     if (previous && document.activeElement !== active) {
-      const target = active.isConnected ? active : neighbor?.isConnected ? neighbor.querySelector('button') : favoriteTab;
+      // Another tab may remove the focused favorite. Keep links on links so
+      // Enter cannot accidentally remove the next favorite.
+      const fallback = neighbor?.isConnected ? neighbor.querySelector(active.localName) : favoriteTab;
+      const target = active.isConnected ? active : fallback;
       target.focus({preventScroll:true});
-      if (target !== active) target.scrollIntoView({block:'nearest'});
+      // A surviving card may have moved a whole row. Only follow visible
+      // focus, never pull the reader back to a card they scrolled past.
+      if (bounds.bottom > 0 && bounds.top < window.innerHeight) {
+        target.scrollIntoView({block:'nearest'});
+      }
     }
   }
   function resetLimit() { limit = size; render(); }
