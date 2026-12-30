@@ -1,8 +1,8 @@
-import { target, packages, preflight, batch, deliver, reconcile, probe, canary } from './model.mjs?v=1'
+import { target, packages, preflight, batch, deliver, reconcile, probe, canary } from './model.mjs?v=2'
 
 const el = id => document.getElementById(id)
 const keys = ['sensor', 'time', 'id']
-const defaultState = () => ({ step: 0, pack: 0, key: 0, fault: true, rollback: false })
+const defaultState = () => ({ step: 0, pack: 0, key: 0, fault: true, duplicate: false, rollback: false })
 let state = defaultState()
 
 // Keep only the sample selections across a language switch in this tab.
@@ -11,11 +11,11 @@ try {
   const data = sessionStorage.getItem(langKey)
   sessionStorage.removeItem(langKey)
   if (data) {
-    const s = JSON.parse(data)
+    const s = { duplicate: false, ...JSON.parse(data) }
     if ([0,1,2,3].includes(s.step) && [0,1,2].includes(s.pack) && [0,1,2].includes(s.key)
-        && typeof s.fault === 'boolean' && typeof s.rollback === 'boolean'
+        && typeof s.fault === 'boolean' && typeof s.duplicate === 'boolean' && typeof s.rollback === 'boolean'
         && (!s.step || preflight(packages[s.pack]).ok)
-        && (s.step < 2 || s.key === 2) && (s.step !== 3 || s.rollback || !s.fault)) state = s
+        && (s.step < 2 || s.key === 2) && (s.step !== 3 || s.rollback || (!s.fault && !s.duplicate))) state = s
   }
 } catch {}
 document.addEventListener('beforelanguagechange', () => {
@@ -130,10 +130,25 @@ function syncStep() {
   })
 }
 
+function receiptStatus(result, id) {
+  if (result.missing.includes(id)) return 'MISS'
+  if (result.repeated.includes(id)) return 'DUP'
+  return 'OK'
+}
+
+function receiptSummary(result) {
+  if (result.ok) return result.received+' / '+result.required
+  const issues = []
+  if (result.repeated.length) issues.push(result.repeated.join(', ')+pick(' 重复',' repeated'))
+  if (result.missing.length) issues.push(result.missing.join(', ')+pick(' 缺失',' missing'))
+  return result.received + pick(' 条回执，',' receipts · ') + issues.join(pick('，',', '))
+}
+
 function receipts(result) {
+  const labels = { MISS: pick('缺失','Missing'), DUP: pick('收到 2 次','Received twice'), OK: pick('收到','Received') }
   return table([pick('告警','Alert'),pick('级别','Priority'),pick('回执','Receipt')],
-    probe.map(({id, priority}) => [id, priority, result.missing.includes(id) ? pick('缺失','Missing') : pick('收到','Received')]),
-    result.missing)
+    probe.map(({id, priority}) => [id, priority, labels[receiptStatus(result, id)]]),
+    [...result.missing, ...result.repeated])
 }
 
 function canaryStep() {
@@ -147,25 +162,32 @@ function canaryStep() {
     state.rollback = true
     move(3)
   }, true)
-  el('choices').innerHTML = `<fieldset><legend>${pick('模拟条件', 'Test condition')}</legend>
+  el('choices').innerHTML = `<fieldset><legend>${pick('模拟 2.1 版异常', 'Simulate faults in v2.1')}</legend>
     <label><input type="checkbox" id="fault" ${state.fault ? 'checked' : ''}>
-    <span>${pick('模拟 2.1 版漏传紧急告警','Simulate dropped P0 alerts in v2.1')}</span></label></fieldset>`
+    <span>${pick('漏传紧急告警 E-06','Drop P0 alert E-06')}</span></label>
+    <label><input type="checkbox" id="duplicate" ${state.duplicate ? 'checked' : ''}>
+    <span>${pick('重复投递 E-05','Send E-05 twice')}</span></label></fieldset>`
   function update() {
     state.fault = el('fault').checked
-    const result = canary('2.1', state.fault)
+    state.duplicate = el('duplicate').checked
+    const result = canary('2.1', state.fault, state.duplicate)
     el('evidence').innerHTML = receipts(result)
     promote.disabled = !result.ok
     if (result.ok) feedback(true, pick('3 / 3 回执齐全','3 / 3 received'), pick('全部编号一致，可以切换到 2.1 版。','All IDs match. You can switch to v2.1.'))
-    else feedback(false, pick('2 / 3 暂停发布','2 / 3 · Rollout paused'),
-      pick('紧急告警 E-06 没有回执。回退后，用相同的三条告警复核。','No receipt for E-06. Roll back and replay the same three probes.'))
+    else {
+      const title = result.received === result.required
+        ? pick('总数相同，编号不符 · 暂停发布', 'Counts match, IDs differ · Rollout paused')
+        : pick('暂停发布', 'Rollout paused')
+      feedback(false, title, receiptSummary(result)+pick('。请回退并复核。', '. Roll back and retest.'))
+    }
   }
   el('choices').onchange = update
   update()
 }
 
 function reportStep() {
-  const before = canary('2.1', state.fault)
-  const after = canary(version(), state.fault)
+  const before = canary('2.1', state.fault, state.duplicate)
+  const after = canary(version(), state.fault, state.duplicate)
   const summary = state.rollback ? pick('已回退到 2.0 版','Rolled back to v2.0') : pick('已发布 2.1 版','Rolled out v2.1')
   el('step').textContent = summary
   el('task').textContent = pick('用同一批测试告警再次核对当前版本。', 'Replay the same alerts against the active version.')
@@ -173,19 +195,22 @@ function reportStep() {
   const lines = [
     pick('离线包','Package')+' '+packages[state.pack].name+' · Linux / '+target.arch,
     pick('按告警编号去重，5 条消息保留 4 条独立告警。','Deduplicated by alert ID. Five messages, four unique alerts.'),
-    pick('灰度回执','Canary receipts')+' '+before.received+' / '+before.required+
-      (before.ok ? '' : pick('，缺少 ',' · missing ')+before.missing.join(', ')),
+    pick('灰度','Canary check')+' · '+receiptSummary(before),
     summary+pick('，复核回执 ',' · retest ')+after.received+' / '+after.required
   ]
   const title = pick('模拟验收记录','Sample acceptance record')
   el('choices').innerHTML = '<b>'+title+'</b><ol>'+lines.map(line => '<li>'+line.replace(/E-\d+/g, '<code>$&</code>')+'</li>').join('')+'</ol>'
-  const followUp = state.fault
-    ? pick('回退复核通过。修复 2.1 版的 P0 告警转发后，再做灰度验证。','Rollback verified. Fix P0 forwarding in v2.1 before another canary.')
+  const checks = []
+  if (before.missing.length) checks.push(pick(' P0 转发规则','P0 routing'))
+  if (before.repeated.length) checks.push(pick('重试时的去重逻辑','deduplication on retry'))
+  const followUp = !before.ok
+    ? pick('回退复核通过。检查'+checks.join('和')+'，修复后再用这三条告警验证。',
+      'Rollback verified. Check '+checks.join(' and ')+', then replay the three probes after the fix.')
     : pick('复核通过。继续观察同步延迟与漏传情况。','Retest passed. Keep monitoring latency and missing receipts.')
   feedback(after.ok, pick('演练完成','Rehearsal complete'), followUp)
   button('download',pick('下载演练记录','Download record'), () => {
     const record = [title, ...lines, '', pick('告警 · 级别 · 灰度 · 复核', 'Alert · Priority · Canary · Retest'), ...probe.map(({id,priority}) =>
-      [id, priority, '2.1 '+(before.missing.includes(id) ? 'MISS' : 'OK'), version()+' '+(after.missing.includes(id) ? 'MISS' : 'OK')].join(' · ')), '', followUp]
+      [id, priority, '2.1 '+receiptStatus(before, id), version()+' '+receiptStatus(after, id)].join(' · ')), '', followUp]
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob(['\uFEFF'+record.join('\r\n')], {type:'text/plain;charset=utf-8'}))
     link.download = 'Gary-release-simulation.txt'
@@ -195,7 +220,8 @@ function reportStep() {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   })
   button('alternate', pick('换个场景','Other scenario'), () => {
-    state.fault = !state.fault
+    state.fault = !(state.fault || state.duplicate)
+    state.duplicate = false
     move(2)
   }, true)
 }

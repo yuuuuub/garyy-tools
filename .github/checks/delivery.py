@@ -40,17 +40,32 @@ def run(browser, base, width, english):
     el("#advance").click()
     expect(el("#promote")).to_be_disabled()
     expect(el("tr.lost")).to_contain_text("E-06")
+    # Three receipts for three probes, but only two unique IDs.
+    el("#duplicate").check()
+    expect(el("#promote")).to_be_disabled()
+    expect(el("tr.lost")).to_have_count(2)
+    expect(el("tr.lost").first).to_contain_text("Received twice" if english else "收到 2 次")
+    expect(el("#verdict")).to_contain_text("E-05")
+    expect(el("#verdict")).to_contain_text("E-06")
+    expect(el("#verdict")).to_contain_text("3 receipts" if english else "3 条回执")
+    el("#fault").uncheck()
+    expect(el("tr.lost")).to_contain_text("E-05")
+    expect(el("#promote")).to_be_disabled()
+    el("#fault").check()
     el("#rollback").click()
     expect(el("tr.lost")).to_have_count(0)
     report = download(page, "#download").decode("utf-8-sig")
+    assert "E-05 · P2 · 2.1 DUP · 2.0 OK" in report
     assert "E-06 · P0 · 2.1 MISS · 2.0 OK" in report
     assert "2.1-arm64" in report and "3 / 3" in report
+    assert ("deduplication on retry" if english else "重试时的去重逻辑") in report
     fits(page, width)
     el("#alternate").click()
     expect(el("#fault")).not_to_be_checked()
+    expect(el("#duplicate")).not_to_be_checked()
     el("#promote").click()
     report = download(page, "#download").decode("utf-8-sig")
-    assert "MISS" not in report and "2.1 OK" in report
+    assert "MISS" not in report and "DUP" not in report and "2.1 OK" in report
     el("#previous").click()
     expect(el("#promote")).to_be_enabled()
     el("#fault").check()

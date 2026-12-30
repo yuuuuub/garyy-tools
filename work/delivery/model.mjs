@@ -52,7 +52,8 @@ export function reconcile(sent, received) {
   }
 }
 
-export function canary(version, fault) {
+export function canary(version, fault, duplicate = false) {
   const accepted = probe.filter(event => !(version === '2.1' && fault && event.priority === 'P0'))
+  if (version === '2.1' && duplicate) accepted.push(probe[0])
   return { version, accepted, ...reconcile(probe, accepted) }
 }

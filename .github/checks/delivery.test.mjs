@@ -28,3 +28,18 @@ test('accept the new release only without data loss and verify the fallback sepa
   assert.ok(canary('2.0', true).ok)
   assert.ok(canary('2.1', false).ok)
 })
+
+test('a repeated receipt cannot compensate for a dropped P0 alert', () => {
+  const mixed = canary('2.1', true, true)
+  assert.equal(mixed.received, mixed.required)
+  assert.equal(mixed.ok, false)
+  assert.deepEqual(mixed.repeated, ['E-05'])
+  assert.deepEqual(mixed.missing, ['E-06'])
+  const duplicate = canary('2.1', false, true)
+  assert.equal(duplicate.ok, false)
+  assert.equal(duplicate.received, 4)
+  assert.deepEqual(duplicate.missing, [])
+  assert.deepEqual(duplicate.repeated, ['E-05'])
+  assert.ok(canary('2.0', true, true).ok)
+  assert.ok(canary('2.1', false, false).ok)
+})

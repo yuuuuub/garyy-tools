@@ -16,7 +16,7 @@ const snapshotFiles=[
   '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=6','/tour/samples.js?v=6',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
-  '/work/delivery/','/work/delivery/delivery.css?v=1','/work/delivery/model.mjs?v=1','/work/delivery/rehearsal.js?v=1',
+  '/work/delivery/','/work/delivery/delivery.css?v=1','/work/delivery/model.mjs?v=2','/work/delivery/rehearsal.js?v=2',
   '/assets/works/moon-view-en.webp','/assets/works/photo-palette-view-en.webp',
   '/assets/works/invoice-organizer-view-en.webp','/Gary-Portfolio.pdf','/Gary-Portfolio-EN.pdf',
   '/assets/vendor/qrcode-generator-2.0.4.js',
