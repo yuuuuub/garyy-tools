@@ -26,9 +26,14 @@
       }
     };
   }
+  // Pasted numeric IDs can contain full-width digits and spaces between groups.
+  // Keep leading zeros and leave alphanumeric identifiers as entered.
+  function invoiceNumber(text){
+    return /^[0-9０-９\s]+$/.test(text)?text.normalize('NFKC').replace(/\s/g,''):text;
+  }
   function values(){
     return entries.map(({file,date,number,amount})=>({
-      name:file.name,number:number.value,
+      name:file.name,number:invoiceNumber(number.value),
       date:date.validity.valid?date.value:'',
       amount:amount.validity.valid?amount.value:''
     }));
@@ -92,6 +97,8 @@
     a.textContent=file.name;a.href=URL.createObjectURL(file);
     const [date,number,amount]=row.querySelectorAll('input');
     date.value=values.date||'';number.value=values.number||'';amount.value=values.amount||'';
+    // Do not move the caret or interrupt IME composition while typing.
+    number.onchange=()=>{number.value=invoiceNumber(number.value)};
     const entry={file,date,number,amount,url:a.href,warning:row.querySelector("small")};
     row.oninput=update;
     row.querySelector('button').setAttribute('aria-label',pick('移除 ','Remove ')+file.name);
@@ -161,9 +168,10 @@
     try{
       get('zip').textContent=pick('正在打包…','Creating ZIP…');
       await loadZip();
-      const data={'发票台账.csv':fflate.strToU8(InvoiceCore.csv(values()))};
+      const records=values();
+      const data={'发票台账.csv':fflate.strToU8(InvoiceCore.csv(records))};
       for(const [i,e] of entries.entries()){
-        const name=[e.date.value||'日期待核对',e.number.value.replace(/[^0-9a-z_-]/gi,'')||'待核对',e.amount.value||'待核对',i+1].join('_');
+        const name=[e.date.value||'日期待核对',records[i].number.replace(/[^0-9a-z_-]/gi,'')||'待核对',e.amount.value||'待核对',i+1].join('_');
         data[name+'.pdf']=new Uint8Array(await e.file.arrayBuffer());
       }
       save('发票归档.zip',new Blob([fflate.zipSync(data,{level:0})],{type:'application/zip'}));

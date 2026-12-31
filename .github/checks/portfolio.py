@@ -493,9 +493,12 @@ def invoices(page, base, width):
     assert parsed == [number for _, number in invoice_ids], parsed
     numbers = el('.entry input[type="text"]')
     assert [a.input_value() for a in numbers.all()] == ["00001001", "00001002", "00001003"]
-    numbers.first.fill("00001002")
-    expect(el("#zip")).to_be_disabled()
-    expect(el("#csv")).to_be_disabled()
+    for same_number in ("00001002", "００００１００２", "0000 1002", "００００　1002"):
+        numbers.first.fill(same_number)
+        expect(numbers.first).to_have_value(same_number)
+        expect(el('.entry input[type="text"][aria-invalid="true"]')).to_have_count(2)
+        expect(el("#zip")).to_be_disabled()
+        expect(el("#csv")).to_be_disabled()
     expect(el("#review")).to_contain_text("重复")
     el("#review").press("Enter")
     expect(numbers.first).to_be_focused()
@@ -503,7 +506,12 @@ def invoices(page, base, width):
     page.once("dialog", lambda dialog: dialog.dismiss())
     el("#lang").click()
     expect(el("#review")).to_contain_text("重复")
-    numbers.first.fill("00001001")
+    numbers.first.fill("００００ １００１")
+    numbers.first.blur()
+    expect(numbers.first).to_have_value("00001001")
+    numbers.last.fill("００１１２２３３４４　５５６６７７８８９９")
+    numbers.last.blur()
+    expect(numbers.last).to_have_value("00112233445566778899")
     amount = el('.entry input[type="number"]').first
     amount.fill("")
     expect(el("#csv")).to_be_disabled()
@@ -518,9 +526,11 @@ def invoices(page, base, width):
     fits(page, width)
     data = download(page, "#csv")
     assert "00001001" in data.decode("utf-8-sig") and b"96.55" in data
+    assert b'"=""00112233445566778899"""' in data
     with ZipFile(BytesIO(download(page, "#zip"))) as archive:
         assert archive.testzip() is None
         assert archive.read("发票台账.csv") == data
+        assert any("_00112233445566778899_" in p for p in archive.namelist())
         assert len([p for p in archive.namelist() if p.endswith(".pdf")]) == 3
     el("#clear").click()
     expect(el("#ledger")).to_be_hidden()
