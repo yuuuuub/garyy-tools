@@ -382,11 +382,24 @@ def palette(page, base, width):
     el("#pick").press("ArrowRight")
     el("#pin").click()
     expect(el(".remove")).to_have_count(1)
+    original = re.findall(r"#[0-9A-F]{6}", el("#swatches").text_content())
     el("#format").select_option("HSL")
     expect(el("#sample")).to_contain_text("hsl(")
     fits(page, width)
     css = download(page, "#export").decode()
     assert "--palette-1: hsl(" in css and "--palette-7:" in css
+    # Render the exported CSS in the browser, independently of the palette converter.
+    rendered = page.evaluate("""colors => {
+        const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+        return colors.map(color => {
+            if (!CSS.supports('color', color)) throw Error(color);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const bytes = ctx.getImageData(0, 0, 1, 1).data.slice(0, 3);
+            return '#' + Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+        });
+    }""", re.findall(r"hsl\([^)]+\)", css))
+    assert len(original) == 7 and rendered == original, (original, rendered)
     assert png_size(download(page, "#saveCard"))[0] == 1200
     el(".remove").click()
     el("#lake").click()

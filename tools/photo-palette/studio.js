@@ -29,7 +29,9 @@ function formatColor(color) {
   const light=(high+low)/2;
   const saturation=diff?diff/(1-Math.abs(2*light-1)):0;
   const hue=diff===0?0:high===r?(g-b)/diff:high===g?(b-r)/diff+2:(r-g)/diff+4;
-  return 'hsl('+Math.round((hue*60+360)%360)%360+' '+Math.round(saturation*100)+'% '+Math.round(light*100)+'%)';
+  // Keep enough precision for the CSS color to round-trip to the sampled 8-bit RGB.
+  const round=value=>Math.round(value*100)/100;
+  return 'hsl('+round((hue*60+360)%360)%360+' '+round(saturation*100)+'% '+round(light*100)+'%)';
 }
 function message(text, delay=2300) {
   clearTimeout(timer);
