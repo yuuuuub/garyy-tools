@@ -454,6 +454,28 @@ def palette(page, base, width):
     expect(el("#sample")).to_contain_text("#0923BF")
 
 
+def palette_fallback(browser, base, width):
+    """Keep sampling and exports available when only the quantizer fails to load."""
+    page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=width <= 760,
+                            service_workers="block")
+    page.route("**/assets/vendor/color-thief-*.js", lambda route: route.abort())
+    try:
+        el = navigate(page, base, "/tools/photo-palette/")
+        expect(el("#status")).to_contain_text("网格取色")
+        expect(el(".chip")).to_have_count(6)
+        el("#count").select_option("4")
+        expect(el(".chip")).to_have_count(4)
+        el("#pick").press("ArrowRight")
+        sample = el("#sample span").text_content()
+        el("#pin").click()
+        expect(el(".remove")).to_have_count(1)
+        assert "--palette-1: " + sample + ";" in download(page, "#export").decode()
+        assert png_size(download(page, "#saveCard"))[0] == 1200
+        fits(page, width)
+    finally:
+        page.close()
+
+
 def invoices(page, base, width):
     el = navigate(page, base, "/tools/invoice-organizer/#demo")
     expect(el("#zip")).to_be_enabled(timeout=20000)
@@ -1088,6 +1110,7 @@ if __name__ == "__main__":
                     offline(app, origin, int(w), local=not args.base)
                 else:
                     tour_startup(app, origin, int(w))
+                    palette_fallback(app, origin, int(w))
                     run(app, origin, int(w), args.sweep)
             print("PASS", args.browser, app.version, args.widths)
         finally:

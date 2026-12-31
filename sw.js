@@ -25,7 +25,7 @@ const snapshotFiles=[
   '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=3',
   '/tools/moon/projection.js?v=1','/tools/moon/moon.js?v=5','/tools/moon/print.js',
   '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
-  '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=7',
+  '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=8',
   '/tools/invoice-organizer/invoice.css?v=3','/tools/invoice-organizer/core.js?v=4','/tools/invoice-organizer/ledger.js?v=5',
   ...['pdf.min.mjs','pdf.worker.min.mjs','fflate.js'].map(name=>'/tools/invoice-organizer/vendor/'+name),
   ...['Adobe-GB1-UCS2','GB-EUC-H','GBK-EUC-H','UniGB-UCS2-H','UniGB-UTF16-H']

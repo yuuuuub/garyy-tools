@@ -20,6 +20,7 @@ document.addEventListener('beforelanguagechange',event=>{
 const all = () => [...manual,...colors.filter(c=>!manual.includes(c))];
 
 const {hex,rgb,contrast}=PaletteColors;
+const hasColorThief=typeof ColorThief==='function';
 function formatColor(color) {
   if(format.value==='HEX')return color;
   const bytes=rgb(color);
@@ -119,9 +120,22 @@ function flatPalette() {
   }
   return [...totals.values()].sort((a,b)=>b.pixels-a.pixels).map(item=>item.color);
 }
+// If the vendor script didn't load, sample real pixels from two rows of cells.
+function gridPalette(limit) {
+  const columns=limit/2, picks=new Set();
+  for(const row of [.25,.75]){
+    const y=Math.floor(source.height*row);
+    for(let i=0;i<columns;i++){
+      const x=Math.floor(source.width*(i+.5)/columns);
+      picks.add(hex(context.getImageData(x,y,1,1).data));
+    }
+  }
+  return [...picks];
+}
 function extract() {
   const limit=Number(count.value);
-  colors=flatColors?flatColors.slice(0,limit):PaletteColors.extract(source,limit);
+  if(flatColors)colors=flatColors.slice(0,limit);
+  else colors=hasColorThief?PaletteColors.extract(source,limit):gridPalette(limit);
   render();
 }
 async function loadPhoto(url,name,id) {
@@ -146,7 +160,7 @@ async function loadPhoto(url,name,id) {
     for(const [key] of samples)byId(key).setAttribute('aria-pressed',String(id===key));
     setPoint(source.width*.45,source.height*.51);
     extract();
-    statusText.textContent=name;
+    statusText.textContent=flatColors||hasColorThief?name:name+pick(' · 网格取色',' · Grid sampling');
   } catch {
     if(token===request)statusText.textContent=pick('图片无法读取，请更换。','Could not read image. Try another.');
   } finally {
