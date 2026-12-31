@@ -205,7 +205,9 @@ async function ledger(root){
     if(!pending)lastValid=current;
     el('#sum').textContent=total;
     verdict.dataset.issue=String(!!pending);
-    verdict.textContent=pending?pick(pending+' 份待核对',pending+' to review'):pick('已核对','Checked');
+    verdict.textContent=current.some(row=>!row.number)
+      ?pick('请填 8 位半角数字','Use 8 digits (0–9)')
+      :pending?pick(pending+' 份待核对',pending+' to review'):pick('已核对','Checked');
     fields.forEach((field,i)=>field.setAttribute('aria-invalid',String(repeated[i]||!field.validity.valid)));
     duplicate.textContent=pending?pick('还原号码','Restore numbers'):pick('模拟重复号码','Try a duplicate');
     csv.disabled=!!pending;
@@ -213,7 +215,8 @@ async function ledger(root){
   }
   for(const row of rows){
     const tr=document.createElement('tr');
-    tr.innerHTML='<td></td><td><input type="text" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" required></td><td></td>';
+    // Validate the whole input. maxlength would silently accept the first eight digits of a longer paste.
+    tr.innerHTML='<td></td><td><input type="text" inputmode="numeric" pattern="[0-9]{8}" required></td><td></td>';
     tr.cells[0].textContent=row.date.slice(5).replace('-','/');
     const field=tr.querySelector('input');
     field.value=row.number;

@@ -646,6 +646,16 @@ def tour(page, base, width):
     first = numbers.first
     first.fill("00112233")
     numbers.last.fill("00001007")
+    # A long paste must never become a different, exportable eight-digit ID.
+    first.select_text()
+    page.keyboard.insert_text("00998877665544332211")
+    expect(first).to_have_value("00998877665544332211")
+    expect(first).to_have_attribute("aria-invalid", "true")
+    expect(el("#verdict")).to_contain_text("8 位")
+    expect(el("#csv")).to_be_disabled()
+    el("#duplicate").click()
+    expect(first).to_have_value("00112233")
+    expect(el("#csv")).to_be_enabled()
     el("#duplicate").click()
     expect(el('#demo input[aria-invalid="true"]')).to_have_count(2)
     expect(el("#csv")).to_be_disabled()
