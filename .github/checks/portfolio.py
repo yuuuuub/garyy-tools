@@ -555,6 +555,37 @@ def book(page, base, width):
 
 
 
+def tour_startup(browser, base, width):
+    """An unavailable entry module or import must not leave a permanent spinner."""
+    touch = width <= 760
+    page = browser.new_page(viewport={"width": width, "height": 568 if touch else 900},
+                            has_touch=touch, service_workers="block")
+    page.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw Error('off')}})")
+    blocked = "**/tour/samples.js*" if touch else "**/tour/tour.js*"
+    page.route(blocked, lambda route: route.abort())
+    path = "/tour/?lang=en#invoice-organizer"
+    el = navigate(page, base, path)
+    expect(el("#loading")).to_be_hidden()
+    expect(el("#next")).to_be_hidden()
+    expect(el("#reloadTour")).to_have_accessible_name("Retry tour")
+    expect(el("#reloadTour")).to_be_in_viewport(ratio=1)
+    targets = [a.evaluate("a => a.href") for a in el("#reel a").all()]
+    assert targets == [base + "/tools/" + url for url in (
+        "moon/?lang=en#2026-06-25", "photo-palette/?lang=en",
+        "invoice-organizer/?lang=en#demo", "zhouyi/?lang=en#gua-3")]
+    fits(page, width)
+    page.unroute(blocked)
+    if touch:
+        el("#reloadTour").tap()
+    else:
+        el("#reloadTour").press("Enter")
+    expect(el("#csv")).to_be_enabled(timeout=25000)
+    expect(el("#title")).to_have_text("Invoice Organizer")
+    expect(el("#unavailable")).to_be_hidden()
+    expect(page).to_have_url(base + path)
+    page.close()
+
+
 def tour(page, base, width):
     """The guided examples share logic with the tools and keep state between slides."""
     el = navigate(page, base, "/tour/#moon")
@@ -1023,6 +1054,7 @@ if __name__ == "__main__":
                 if args.offline:
                     offline(app, origin, int(w), local=not args.base)
                 else:
+                    tour_startup(app, origin, int(w))
                     run(app, origin, int(w), args.sweep)
             print("PASS", args.browser, app.version, args.widths)
         finally:
