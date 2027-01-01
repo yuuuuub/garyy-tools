@@ -931,6 +931,29 @@ def exercise(page, slug):
         el("#resetFilters").click()
         expect(el(".tool-card")).to_have_count(12)
         ai_favorites_focus(page)
+        ai_without_mast(page)
+
+
+def ai_without_mast(page):
+    """A failed header script must not prevent the directory from rendering."""
+    script = "**/assets/kit.js*"
+    page.route(script, lambda route: route.abort())
+    try:
+        page.goto(page.url)
+        el = page.locator
+        expect(el("#theme")).to_have_count(0)
+        expect(el(".tool-back a")).to_have_attribute("href", "/tools/")
+        expect(el(".tool-card")).to_have_count(12)
+        el("#showMore").press("Enter")
+        expect(el(".btn-visit").nth(12)).to_be_focused()
+        el("#searchInput").fill("Cursor")
+        expect(el(".btn-visit")).to_have_text(["Cursor"])
+        heart = el(".btn-fav-card")
+        expect(heart.locator("svg")).to_be_visible()
+        heart.press("Enter")
+        expect(heart).to_have_attribute("aria-pressed", "true")
+    finally:
+        page.unroute(script)
 
 
 def ai_favorites_focus(page):

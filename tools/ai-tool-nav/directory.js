@@ -53,8 +53,7 @@
       card.dataset.id = item.id;
       const link = card.querySelector('a');
       link.href = item.url;
-      link.textContent = item.name;
-      link.insertAdjacentHTML('beforeend', glyph('arrow'));
+      link.prepend(item.name);
       link.setAttribute('aria-label', item.name + ' · 在新标签页访问官网');
       card.querySelector('.tool-desc').textContent = item.desc;
       card.querySelector('.category-label').textContent = item.cat;
@@ -67,7 +66,6 @@
         card.querySelector('.feature-tags').append(label);
       }
       const button = card.querySelector('button');
-      button.innerHTML = glyph('heart');
       button.onclick = () => toggleSaved(item.id);
     }
     const favorite = saved.has(item.id);
