@@ -30,7 +30,7 @@
   window.addEventListener('storage', e => {
     if ((e.key === storageKey || !e.key) && !get('storageStatus').textContent) {
       saved = loadSaved();
-      render();
+      render({syncFavorites:true});
     }
   });
 
@@ -111,10 +111,11 @@
   function canResetFavorites() {
     return catalogView !== null && saved.size > 0;
   }
-  function render() {
+  function render({syncFavorites = false} = {}) {
     const active = document.activeElement;
     const previous = active.closest('.tool-card');
-    const bounds = previous && active.getBoundingClientRect();
+    const control = syncFavorites && active.closest('#more, #emptyState');
+    const bounds = (previous || control) && active.getBoundingClientRect();
     const neighbor = previous?.nextElementSibling || previous?.previousElementSibling;
     const savedOnly = catalogView !== null;
     const tools = select(savedOnly), visible = tools.slice(0,limit).map(cardFor);
@@ -144,11 +145,20 @@
     get('more').hidden = !remaining;
     get('showMore').textContent = '再看 ' + Math.min(size,remaining) + ' 项';
     get('showAll').hidden = remaining <= size;
-    if (previous && document.activeElement !== active) {
+    let target;
+    if (control && active.closest('[hidden]')) {
+      // A sync can remove the focused pager or empty state. Land on a
+      // heading when there is no matching action, so Enter stays local.
+      if (control === empty) target = grid.firstElementChild.querySelector('.tool-name');
+      else if (remaining) target = get('showMore');
+      else target = grid.lastElementChild?.querySelector('.tool-name') || get('resetFilters');
+    } else if (previous && document.activeElement !== active) {
       // Another tab may remove the focused favorite. Keep links on links so
       // Enter cannot accidentally remove the next favorite.
       const fallback = neighbor?.isConnected ? neighbor.querySelector(active.localName) : favoriteTab;
-      const target = active.isConnected ? active : fallback;
+      target = active.isConnected ? active : fallback;
+    }
+    if (target) {
       target.focus({preventScroll:true});
       // A surviving card may have moved a whole row. Only follow visible
       // focus, never pull the reader back to a card they scrolled past.

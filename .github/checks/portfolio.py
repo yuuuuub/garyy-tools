@@ -958,6 +958,31 @@ def ai_favorites_focus(page):
             expect(links.nth(3)).to_be_in_viewport(ratio=1)
         el(".btn-fav-card").last.press("Enter")
         expect(el(".btn-fav-card").last).to_be_focused()
+
+        # A background update can also hide a focused results control.
+        other.locator("#showAll").click()
+        ids = other.locator(".tool-card").evaluate_all("cards => cards.map(c => +c.dataset.id)")
+
+        def sync(count):
+            other.evaluate("ids => localStorage.setItem('ai_tool_nav_favs', JSON.stringify(ids))", ids[:count])
+            expect(el("#favCount")).to_have_text(str(count))
+
+        page.bring_to_front()
+        sync(25)
+        el("#showAll").focus()
+        sync(24)
+        expect(el("#showMore")).to_be_focused()
+        sync(12)
+        expect(el(".tool-name").last).to_be_focused()
+        expect(el(".tool-name").last).to_be_in_viewport(ratio=1)
+        page.keyboard.press("Tab")
+        expect(links.last).to_be_focused()
+        sync(0)
+        el("#resetFilters").focus()
+        sync(1)
+        expect(el(".tool-name").first).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(links.first).to_be_focused()
     finally:
         other.close()
 
