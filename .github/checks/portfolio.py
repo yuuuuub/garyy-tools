@@ -463,6 +463,7 @@ def palette_fallback(browser, base, width):
         el = navigate(page, base, "/tools/photo-palette/")
         expect(el("#status")).to_contain_text("网格取色")
         expect(el(".chip")).to_have_count(6)
+        grid = re.findall(r"#[0-9A-F]{6}", el("#swatches").text_content())
         el("#count").select_option("4")
         expect(el(".chip")).to_have_count(4)
         el("#pick").press("ArrowRight")
@@ -471,6 +472,16 @@ def palette_fallback(browser, base, width):
         expect(el(".remove")).to_have_count(1)
         assert "--palette-1: " + sample + ";" in download(page, "#export").decode()
         assert png_size(download(page, "#saveCard"))[0] == 1200
+        fits(page, width)
+
+        # The guided example must work with the same six samples as the full tool.
+        el = navigate(page, base, "/tour/#photo-palette")
+        expect(el("#method")).to_contain_text("网格取色")
+        expect(el("#failure")).to_be_hidden()
+        expect(el("#chips button")).to_have_count(6)
+        assert [chip.get_attribute("title")[-7:] for chip in el("#chips button").all()] == grid
+        el("#sampler").click(position={"x": 13, "y": 14})
+        expect(el("#hex")).to_have_text(re.compile(r"^#[0-9A-F]{6}$"))
         fits(page, width)
     finally:
         page.close()

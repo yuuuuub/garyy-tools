@@ -13,7 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
-  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=7','/tour/samples.js?v=7',
+  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=8','/tour/samples.js?v=8',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/work/delivery/','/work/delivery/delivery.css?v=1','/work/delivery/model.mjs?v=2','/work/delivery/rehearsal.js?v=2',
@@ -25,7 +25,7 @@ const snapshotFiles=[
   '/tools/sky-wheel/astronomy.min.js','/tools/moon/moon.css?v=3','/tools/moon/surface.js?v=3',
   '/tools/moon/projection.js?v=1','/tools/moon/moon.js?v=5','/tools/moon/print.js',
   '/assets/studio.js','/assets/vendor/color-thief-2.6.0.js',
-  '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=1','/tools/photo-palette/studio.js?v=8',
+  '/tools/photo-palette/palette.css','/tools/photo-palette/colors.js?v=2','/tools/photo-palette/studio.js?v=9',
   '/tools/invoice-organizer/invoice.css?v=3','/tools/invoice-organizer/core.js?v=4','/tools/invoice-organizer/ledger.js?v=5',
   ...['pdf.min.mjs','pdf.worker.min.mjs','fflate.js'].map(name=>'/tools/invoice-organizer/vendor/'+name),
   ...['Adobe-GB1-UCS2','GB-EUC-H','GBK-EUC-H','UniGB-UCS2-H','UniGB-UTF16-H']

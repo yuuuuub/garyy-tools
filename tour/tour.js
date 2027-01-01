@@ -1,4 +1,4 @@
-import {setup} from './samples.js?v=7';
+import {setup} from './samples.js?v=8';
 
 const get=id=>document.getElementById(id);
 const items=[
@@ -88,9 +88,11 @@ async function mount(item){
     });
     item.pause=controls?.pause;
     item.show=controls?.show;
+    item.method=controls?.method??item.method;
     item.node=node;
     get('demo').append(node);
     if(current===item){
+      get('method').textContent=item.method;
       node.hidden=false;
       item.show?.();
       get('loading').hidden=true;

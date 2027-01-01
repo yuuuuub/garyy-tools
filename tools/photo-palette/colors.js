@@ -13,7 +13,23 @@ const PaletteColors=(()=>{
     const dark=(l+.05)/.05, light=1.05/(l+.05);
     return {ink:dark>light?'#000':'#fff',ratio:Math.max(dark,light).toFixed(2)};
   }
+  // The tour loads the sampler and Color Thief in parallel. Check at use time.
+  const hasColorThief=()=>typeof ColorThief==='function';
+  // If the vendor script didn't load, sample real pixels from two rows of cells.
+  function gridPalette(source,limit) {
+    const context=source.getContext('2d');
+    const columns=limit/2, picks=new Set();
+    for(const row of [.25,.75]){
+      const y=Math.floor(source.height*row);
+      for(let i=0;i<columns;i++){
+        const x=Math.floor(source.width*(i+.5)/columns);
+        picks.add(hex(context.getImageData(x,y,1,1).data));
+      }
+    }
+    return [...picks];
+  }
   function extract(source,count) {
+    if(!hasColorThief())return gridPalette(source,count);
     // Work on a bounded sample to avoid copying the full photo into Color Thief.
     const sample=document.createElement('canvas');
     const scale=Math.min(1,500/Math.max(source.width,source.height));
@@ -23,5 +39,5 @@ const PaletteColors=(()=>{
     const auto=new ColorThief().getPalette(sample,count,4);
     return auto?.length?[...new Set(auto.map(hex))]:[hex(source.getContext("2d").getImageData(0,0,1,1).data)];
   }
-  return {hex,rgb,contrast,extract};
+  return {hex,rgb,contrast,extract,hasColorThief};
 })();

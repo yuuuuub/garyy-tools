@@ -107,7 +107,11 @@ async function palette(root,copy){
   const el=select(root);
   const photo=new Image();
   photo.src='/assets/works/arch.webp';
-  await Promise.all([photo.decode(),library('/assets/vendor/color-thief-2.6.0.js'),library('/tools/photo-palette/colors.js?v=1')]);
+  await Promise.all([
+    photo.decode(),
+    library('/tools/photo-palette/colors.js?v=2'),
+    library('/assets/vendor/color-thief-2.6.0.js').catch(()=>{}) // Optional: grid sampling works without it.
+  ]);
   const canvas=el('canvas'),button=el('#sampler'),spot=el('#spot'),sample=el('#color');
   const context=canvas.getContext('2d',{willReadFrequently:true});
   context.drawImage(photo,0,0,canvas.width,canvas.height);
@@ -180,7 +184,8 @@ async function palette(root,copy){
     el('#chips').append(chip);
   }
   new ResizeObserver(layout).observe(button);
-  return {show:layout};
+  const method=PaletteColors.hasColorThief()?null:pick('网格取色 · WCAG','Grid sampling · WCAG');
+  return {show:layout,method};
 }
 
 async function ledger(root){
