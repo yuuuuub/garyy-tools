@@ -617,9 +617,26 @@ def tour_startup(browser, base, width):
     page = browser.new_page(viewport={"width": width, "height": 568 if touch else 900},
                             has_touch=touch, service_workers="block")
     page.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw Error('off')}})")
+    path = "/tour/?lang=en#invoice-organizer"
+    # A missing shared header script must not prevent the examples from starting.
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/assets/kit.js*", lambda route: route.abort())
+    el = navigate(page, base, path)
+    expect(el("#csv")).to_be_enabled(timeout=25000)
+    expect(el("#title")).to_have_text("Invoice Organizer")
+    expect(el("#project")).to_have_attribute("href", base + "/tools/invoice-organizer/?lang=en#demo")
+    expect(el("#prev svg")).to_be_visible()
+    el("#prev").click()
+    expect(el("#chips button")).to_have_count(6)
+    expect(el("#title")).to_have_text("Photo Palette")
+    fits(page, width)
+    assert not errors, errors
+    page.unroute("**/assets/kit.js*")
+    page.goto("about:blank")  # A hash change alone would reuse the loaded modules.
+
     blocked = "**/tour/samples.js*" if touch else "**/tour/tour.js*"
     page.route(blocked, lambda route: route.abort())
-    path = "/tour/?lang=en#invoice-organizer"
     el = navigate(page, base, path)
     expect(el("#loading")).to_be_hidden()
     expect(el("#next")).to_be_hidden()
