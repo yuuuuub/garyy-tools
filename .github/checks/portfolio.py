@@ -259,6 +259,10 @@ def portfolio(page, base, width):
     expect(page).to_have_url(base + "/?lang=en")
     el("#lang").click()
     expect(el("#lang")).to_have_text("EN")
+    # A recipient may have saved English. Preserve an explicit switch to Chinese.
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    el("#copyLink").click()
+    expect(el("#shareUrl")).to_have_value("https://garyy.top/?lang=zh-CN")
 
 
 def search_privacy(page, base):
@@ -758,12 +762,17 @@ def tour(page, base, width):
     expect(el("#character")).to_have_text("比")
     el("#reset").click()
     expect(el("#character")).to_have_text("屯")
-    navigate(page, base, "/tour/?lang=en#photo-palette")
+    navigate(page, base, "/tour/?lang=en&ref=test#photo-palette")
     scene("palette")
     expect(el("#title")).to_have_text("Photo Palette")
     expect(el("#note")).to_have_attribute("href", base + "/work/photo-palette/?lang=en")
     el("#lang").click()
     expect(el("#title")).to_have_text("照片取色")
+    # Share only the selected language and project, never other query parameters.
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    el("#share").click()
+    expect(el("#transfer")).to_have_value("https://garyy.top/tour/?lang=zh-CN#photo-palette")
+    page.keyboard.press("Escape")
 
 
 def exercise(page, slug):

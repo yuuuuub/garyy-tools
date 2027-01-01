@@ -159,9 +159,7 @@ get('reel').addEventListener('click',event=>{
 get('retry').onclick=()=>mount(current);
 get('share').hidden=false;
 get('share').onclick=()=>{
-  const url=new URL('https://garyy.top/tour/');
-  if(english)url.searchParams.set('lang','en');
-  url.hash=current.id;
+  const url=pageURL('https://garyy.top/tour/',current.id);
   copy(url.href,pick('已复制当前作品的导览链接','Tour link copied'));
 };
 const expand=get('expand');

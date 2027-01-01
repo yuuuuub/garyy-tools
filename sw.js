@@ -4,7 +4,7 @@ const OFFLINE='/offline.html';
 // bundles, full-size artwork, sample documents and exports are never preloaded.
 const SHELL=['/','/tools/','/assets/kit.js?v=2','/assets/paper.css?v=2',
   '/assets/mark.svg?v=2','/assets/vendor/manrope-latin.woff2',
-  '/assets/home.css?v=17','/assets/home.js?v=76','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
+  '/assets/home.css?v=17','/assets/home.js?v=77','/assets/pack.js?v=4','/assets/works/hello-sm.webp',
   '/assets/library.css','/assets/library.js'];
 const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
   '/assets/works/arch-476.webp','/assets/works/lake-720.webp'];
@@ -13,7 +13,7 @@ const THUMBNAILS=['/assets/works/stars.svg','/assets/works/moon-320.webp',
 const SNAPSHOT='garyy-offline-showcase';
 const projects=['moon','photo-palette','invoice-organizer','zhouyi'];
 const snapshotFiles=[
-  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=8','/tour/samples.js?v=8',
+  '/tour/','/tour/tour.css?v=2','/tour/tour.js?v=9','/tour/samples.js?v=8',
   ...projects.flatMap(id=>['/work/'+id+'/', '/tools/'+id+'/', '/assets/'+id+'.svg',
     '/assets/works/'+id+'-view.webp']),
   '/work/delivery/','/work/delivery/delivery.css?v=1','/work/delivery/model.mjs?v=2','/work/delivery/rehearsal.js?v=2',

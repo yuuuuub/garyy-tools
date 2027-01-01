@@ -21,7 +21,8 @@ let resetCopy;
 copyLink.hidden=false;
 copyLink.onclick=async()=>{
   // Share just the published address and language, never a visitor's query string.
-  const url='https://garyy.top/'+(english?'?lang=en':'');
+  const language=english||explicitLanguage?'?lang='+pick('zh-CN','en'):'';
+  const url='https://garyy.top/'+language;
   const label=copyLink.querySelector('span');
   clearTimeout(resetCopy);
   try {
