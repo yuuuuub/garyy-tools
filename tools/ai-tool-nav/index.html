@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="/assets/detail.css">
 <script src="/assets/kit.js?v=2"></script>
 <link rel="canonical" href="https://garyy.top/tools/ai-tool-nav/">
-<link rel="stylesheet" href="catalog.css?v=4">
-<script defer src="directory.js?v=6"></script>
+<link rel="stylesheet" href="catalog.css?v=5">
+<script defer src="directory.js?v=7"></script>
 </head>
 <body>
 <header class="mast tool-mast">
@@ -34,36 +34,44 @@
     <img src="/assets/ai-tool-nav.svg" alt="" width="78" height="78">
     <div><h1>AI 工具导航</h1><p>按用途找工具，收藏常用的官网。</p></div>
   </div>
-  <div class="header-actions">
-    <div class="search-wrap" role="search">
-      <input type="text" class="search-input" aria-label="搜索 AI 工具" id="searchInput" placeholder="搜名称、功能或标签" autocomplete="off" maxlength="120" aria-controls="toolGrid" aria-keyshortcuts="/">
-      <button class="search-clear" id="searchClear" aria-label="清除搜索" hidden>✕</button>
+  <noscript>请启用 JavaScript 后重新加载工具目录。</noscript>
+  <div id="directory" hidden>
+    <div class="header-actions">
+      <div class="search-wrap" role="search">
+        <input type="text" class="search-input" aria-label="搜索 AI 工具" id="searchInput" placeholder="搜名称、功能或标签" autocomplete="off" maxlength="120" aria-controls="toolGrid" aria-keyshortcuts="/">
+        <button class="search-clear" id="searchClear" aria-label="清除搜索" hidden>✕</button>
+      </div>
+      <button class="btn-fav" id="btnFavorites" aria-pressed="false">我的收藏 <span id="favCount">0</span></button>
     </div>
-    <button class="btn-fav" id="btnFavorites" aria-pressed="false">我的收藏 <span id="favCount">0</span></button>
-  </div>
-  <p id="storageStatus" role="status"></p>
-  <div class="category-tabs" id="categoryTabs" role="group" aria-label="按用途筛选"></div>
-  <div class="stats-bar">
-    <div id="statsCount" role="status"></div>
-    <div class="sort-group" role="group" aria-label="排序方式">
-      <button class="sort-btn" aria-pressed="true" data-sort="heat">推荐</button>
-      <button class="sort-btn" aria-pressed="false" data-sort="name">名称</button>
-      <button class="sort-btn" aria-pressed="false" data-sort="free">免费优先</button>
+    <p id="storageStatus" role="status"></p>
+    <div class="category-tabs" id="categoryTabs" role="group" aria-label="按用途筛选"></div>
+    <div class="stats-bar">
+      <div id="statsCount" role="status"></div>
+      <div class="sort-group" role="group" aria-label="排序方式">
+        <button class="sort-btn" aria-pressed="true" data-sort="heat">推荐</button>
+        <button class="sort-btn" aria-pressed="false" data-sort="name">名称</button>
+        <button class="sort-btn" aria-pressed="false" data-sort="free">免费优先</button>
+      </div>
     </div>
+    <div class="tool-grid" id="toolGrid"></div>
+    <div id="more" hidden>
+      <button id="showMore" aria-controls="toolGrid"></button>
+      <button id="showAll" aria-controls="toolGrid">全部展开</button>
+    </div>
+    <div class="empty-state" id="emptyState" hidden>
+      <h2>没有找到匹配的工具</h2>
+      <p>试试其他关键词或切换分类</p>
+      <button class="btn-fav" id="resetFilters">查看全部工具</button>
+    </div>
+    <p class="note">价格与可用范围以各官网为准。收藏保存在当前浏览器，访问官网会在新标签页打开。</p>
+    <button aria-label="回到顶部" class="back-top" id="backTop" hidden>↑</button>
   </div>
-  <div class="tool-grid" id="toolGrid"></div>
-  <div id="more" hidden>
-    <button id="showMore" aria-controls="toolGrid"></button>
-    <button id="showAll" aria-controls="toolGrid">全部展开</button>
-  </div>
-  <div class="empty-state" id="emptyState" hidden>
-    <h2>没有找到匹配的工具</h2>
-    <p>试试其他关键词或切换分类</p>
-    <button class="btn-fav" id="resetFilters">查看全部工具</button>
-  </div>
-  <noscript>请启用 JavaScript 来搜索和筛选工具。</noscript>
-  <p class="note">价格与可用范围以各官网为准。收藏保存在当前浏览器，访问官网会在新标签页打开。</p>
-  <button aria-label="回到顶部" class="back-top" id="backTop" hidden>↑</button>
+  <section id="basic" hidden aria-label="分类目录">
+    <div class="stats-bar">
+      <span id="basicCount"></span>
+      <button class="btn-fav" id="retryDirectory">重新加载</button>
+    </div>
+  </section>
 </main>
 <template id="service">
   <article class="tool-card">
@@ -169,6 +177,36 @@ const toolsData = [
   { id:89, name:"Cassidy", emoji:"🌟", desc:"企业级AI工作流和Agent构建平台", price:"paid", url:"https://www.cassidyai.com", tags:["企业","工作流","私有模型"], heat:54, cat:"Agent平台" },
   { id:90, name:"Gumloop", emoji:"🔄", desc:"可视化AI工作流自动化平台", price:"freemium", url:"https://www.gumloop.com", tags:["可视化","工作流","自动化","拖拽"], heat:62, cat:"Agent平台" },
 ];
+</script>
+<script>
+// Deferred scripts finish before DOMContentLoaded. Only build the compact
+// directory when the interactive one failed to start.
+document.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('directory').hidden) return;
+  const basic = document.getElementById('basic');
+  document.querySelector('.intro p').textContent = '搜索和收藏暂不可用，可展开分类访问官网。';
+  document.getElementById('basicCount').textContent = toolsData.length + ' 项 · 在新标签页打开';
+  document.getElementById('retryDirectory').onclick = () => location.reload();
+  for (const category of new Set(toolsData.map(tool => tool.cat))) {
+    const group = document.createElement('details');
+    const heading = document.createElement('summary');
+    const links = document.createElement('div');
+    const count = document.createElement('span');
+    for (const tool of toolsData.filter(tool => tool.cat === category)) {
+      const link = document.createElement('a');
+      link.href = tool.url;
+      link.textContent = tool.name;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      links.append(link);
+    }
+    count.textContent = links.childElementCount;
+    heading.append(category, count);
+    group.append(heading, links);
+    basic.append(group);
+  }
+  basic.hidden = false;
+});
 </script>
 </body>
 </html>

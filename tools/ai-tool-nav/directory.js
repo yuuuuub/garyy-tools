@@ -230,4 +230,5 @@
   top.onclick = () => { input.focus({preventScroll:true}); window.scrollTo({top:0}); };
   window.addEventListener('scroll', () => { top.hidden = window.scrollY <= 420; }, {passive:true});
   render();
+  get('directory').hidden = false;
 })();

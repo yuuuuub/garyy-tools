@@ -932,6 +932,33 @@ def exercise(page, slug):
         expect(el(".tool-card")).to_have_count(12)
         ai_favorites_focus(page)
         ai_without_mast(page)
+        ai_directory_recovery(page, urls)
+
+
+def ai_directory_recovery(page, urls):
+    """The embedded catalog stays navigable if the directory script fails."""
+    el = page.locator
+    saved = el("#favCount").inner_text()
+    script = "**/ai-tool-nav/directory.js*"
+    page.route(script, lambda route: route.abort())
+    try:
+        page.goto(page.url)
+        expect(el("#searchInput")).to_be_hidden()
+        expect(el("#btnFavorites")).to_be_hidden()
+        expect(el("#basic summary")).to_have_count(9)
+        links = el("#basic a")
+        assert sorted(links.evaluate_all("links => links.map(a => a.href)")) == sorted(urls)
+        expect(el('#basic a[target="_blank"][rel~="noopener"][rel~="noreferrer"]')).to_have_count(len(urls))
+        el("#basic summary").first.press("Enter")
+        expect(links.first).to_be_visible()
+        fits(page, page.viewport_size["width"])
+    finally:
+        page.unroute(script)
+    el("#retryDirectory").press("Enter")
+    expect(el(".tool-card")).to_have_count(12)
+    expect(el("#basic")).to_be_hidden()
+    expect(el("#basic a")).to_have_count(0)
+    expect(el("#favCount")).to_have_text(saved)
 
 
 def ai_without_mast(page):
