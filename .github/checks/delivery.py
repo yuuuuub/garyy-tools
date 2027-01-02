@@ -32,7 +32,7 @@ def retry_without_storage(browser, base):
     print("PASS 320 en retry without storage", flush=True)
 
 
-def run(browser, base, width, english):
+def run(browser, base, width, english, *, block_header=False):
     touch = width < 760
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=touch,
                                   reduced_motion="reduce", service_workers="block")
@@ -44,8 +44,17 @@ def run(browser, base, width, english):
             if req.method != "GET" or not req.url.startswith((base + "/", "blob:", "data:")) else None)
     el = page.locator
     page.goto(base + ("/?lang=en#work" if english else "/#work"))
+    if block_header:
+        page.route("**/assets/kit.js*", lambda route: route.abort())
     el(".rehearsal").click()
     expect(el("#lab")).to_be_visible()
+    if block_header:
+        expect(el("#theme")).to_have_count(0)
+        expect(el("#failure")).to_be_hidden()
+        expect(el("html")).to_have_attribute("lang", "en" if english else "zh-CN")
+        expect(el("h1")).to_have_text("Release rehearsal" if english else "交付演练")
+        back = base + ("/?lang=en#work" if english else "/#work")
+        expect(el(".meta a").first).to_have_js_property("href", back)
     expect(el("#advance")).to_be_disabled()
     expect(el("#verdict")).to_contain_text("amd64")
     fits(page, width)
@@ -101,7 +110,7 @@ def run(browser, base, width, english):
     expect(el('[name="pack"][value="0"]')).to_be_checked()
     expect(el("#advance")).to_be_disabled()
     assert not issues, issues
-    print("PASS", width, "en" if english else "zh", flush=True)
+    print("PASS", width, "en" if english else "zh", "without header" if block_header else "standard", flush=True)
     context.close()
 
 
@@ -115,5 +124,6 @@ if __name__ == "__main__":
         app = getattr(pw, args.browser).launch(executable_path=args.executable)
         retry_without_storage(app, origin)
         run(app, origin, 390, False)
+        run(app, origin, 390, True, block_header=True)
         run(app, origin, 1440, True)
         app.close()
