@@ -10,7 +10,10 @@
   const tour=byId('startTour');
   const pdf=document.querySelector('.bio a[download]');
   let returnPoint;
-  const supported='serviceWorker' in navigator && 'caches' in window;
+  // kit.js registers the worker. Without it, only an existing controller
+  // can serve a saved presentation or answer a status request.
+  const supported='serviceWorker' in navigator && 'caches' in window &&
+    (typeof mountMast==='function' || !!navigator.serviceWorker.controller);
   let busy=false;
   let saved=false;
 

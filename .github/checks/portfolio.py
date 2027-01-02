@@ -263,6 +263,31 @@ def portfolio(page, base, width):
     page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
     el("#copyLink").click()
     expect(el("#shareUrl")).to_have_value("https://garyy.top/?lang=zh-CN")
+    portfolio_without_mast(page, base, width)
+
+
+def portfolio_without_mast(page, base, width):
+    """Shared English links must still offer English demos and PDFs if kit.js fails."""
+    script = "**/assets/kit.js*"
+    page.route(script, lambda route: route.abort())
+    try:
+        el = navigate(page, base, "/?lang=en&source=test")
+        expect(el("#theme")).to_have_count(0)
+        expect(el("html")).to_have_attribute("lang", "en")
+        expect(el(".bio")).to_contain_text("Forward Deployed Engineer")
+        expect(el(".rehearsal")).to_have_js_property("href", base + "/work/delivery/?lang=en")
+        expect(el("#about .more")).to_have_js_property("href", base + "/tour/?lang=en#invoice-organizer")
+        for selector, filename in ((".bio a[download]", "Gary-Portfolio-EN.pdf"), ("#casebook", "Gary-Projects-EN.pdf")):
+            expect(el(selector)).to_have_attribute("href", "/" + filename)
+            assert download(page, selector) == Path(filename).read_bytes()
+        page.evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+        el("#copyLink").click()
+        expect(el("#shareUrl")).to_have_value("https://garyy.top/?lang=en")
+        expect(el("#shareUrl")).to_be_focused()
+        expect(el("#openPack")).to_be_hidden()
+        fits(page, width)
+    finally:
+        page.unroute(script)
 
 
 def search_privacy(page, base):
